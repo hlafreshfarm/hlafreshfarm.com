@@ -1,0 +1,256 @@
+# Hướng dẫn Deploy — HLA FreshFarm
+
+Tài liệu này hướng dẫn **chi tiết từng bước** để:
+1. Tạo Cloudflare D1 database cho production
+2. Áp dụng migration (tạo bảng) lên D1 production
+3. Deploy website lên Cloudflare Pages
+4. Cấu hình domain, kiểm tra, và các thao tác vận hành sau deploy
+
+> ⚠️ **Lưu ý quan trọng**: Không chạy `wrangler login` trong môi trường sandbox — lệnh này dùng OAuth và **không hoạt động** trong sandbox. Thay vào đó, dùng **API Token** của Cloudflare (xem Bước 0).
+
+---
+
+## Bước 0. Chuẩn bị Cloudflare API Token
+
+Bạn cần một API Token của Cloudflare có quyền quản lý **Cloudflare Pages** và **D1**.
+
+1. Đăng nhập [dash.cloudflare.com](https://dash.cloudflare.com) → **My Profile** → **API Tokens** → **Create Token**
+2. Chọn template **"Edit Cloudflare Workers"** (hoặc tạo Custom Token) với các quyền tối thiểu:
+   - `Account.Cloudflare Pages` — Edit
+   - `Account.D1` — Edit
+   - `Account.Workers Scripts` — Edit (nếu deploy dạng Workers)
+3. Copy token vừa tạo (chỉ hiển thị 1 lần)
+
+Trong sandbox này, có 2 cách cung cấp token:
+- **Cách A (khuyến nghị)**: Nhập token vào panel **Deploy** của project → agent sẽ gọi `setup_cloudflare_api_key` để tự động inject vào biến môi trường `CLOUDFLARE_API_TOKEN`
+- **Cách B (thủ công)**: Export trực tiếp trong shell:
+  ```bash
+  export CLOUDFLARE_API_TOKEN="your-token-here"
+  export CLOUDFLARE_ACCOUNT_ID="your-account-id"   # xem trong Cloudflare Dashboard, phần URL hoặc Overview
+  ```
+
+Kiểm tra token hoạt động:
+```bash
+cd /home/user/webapp
+npx wrangler whoami
+```
+Nếu hiển thị đúng email/account → token OK.
+
+---
+
+## Bước 1. Tạo Cloudflare D1 Database (production)
+
+```bash
+cd /home/user/webapp
+npx wrangler d1 create hlafreshfarm-production
+```
+
+Lệnh này trả về kết quả dạng:
+```
+✅ Successfully created DB 'hlafreshfarm-production'
+
+[[d1_databases]]
+binding = "DB"
+database_name = "hlafreshfarm-production"
+database_id = "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+```
+
+**Copy giá trị `database_id`** và cập nhật vào file `wrangler.jsonc`:
+
+```jsonc
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "hlafreshfarm",              // đổi tên project nếu cần
+  "compatibility_date": "2026-07-10",
+  "pages_build_output_dir": "./dist",
+  "compatibility_flags": ["nodejs_compat"],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "hlafreshfarm-production",
+      "database_id": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"   // ← dán ID thật vào đây
+    }
+  ]
+}
+```
+
+> Hiện tại file `wrangler.jsonc` đang dùng `database_id: "local-placeholder-will-be-set-on-deploy"` — **PHẢI thay bằng ID thật** trước khi deploy, nếu không production sẽ lỗi.
+
+---
+
+## Bước 2. Áp dụng Migration lên D1 Production
+
+File migration đã có sẵn tại `migrations/0001_initial_schema.sql` (tạo 3 bảng: `orders`, `order_items`, `contact_messages`).
+
+```bash
+cd /home/user/webapp
+npx wrangler d1 migrations apply hlafreshfarm-production
+```
+
+Wrangler sẽ hỏi xác nhận (nếu chạy tương tác) — chọn **yes**. Nếu chạy non-interactive, dùng thêm cờ tự động xác nhận hoặc kiểm tra phiên bản wrangler hỗ trợ (`--yes` nếu có).
+
+Kiểm tra bảng đã tạo thành công:
+```bash
+npx wrangler d1 execute hlafreshfarm-production --command="SELECT name FROM sqlite_master WHERE type='table'"
+```
+Kết quả nên có: `orders`, `order_items`, `contact_messages` (và bảng nội bộ `d1_migrations`, `_cf_KV`).
+
+---
+
+## Bước 3. Build project
+
+```bash
+cd /home/user/webapp
+npm install       # nếu chưa cài
+npm run build     # build ra dist/_worker.js
+```
+
+Kiểm tra build thành công — không có lỗi TypeScript/Vite, thư mục `dist/` được tạo.
+
+---
+
+## Bước 4. Tạo Cloudflare Pages Project (chỉ cần 1 lần)
+
+```bash
+cd /home/user/webapp
+npx wrangler pages project create hlafreshfarm --production-branch main
+```
+
+Nếu project đã tồn tại (đã tạo trước đó), có thể bỏ qua bước này — wrangler sẽ tự nhận diện ở bước deploy.
+
+---
+
+## Bước 5. Deploy lên Cloudflare Pages
+
+```bash
+cd /home/user/webapp
+npx wrangler pages deploy dist --project-name hlafreshfarm
+```
+
+Sau khi deploy thành công, wrangler trả về URL dạng:
+```
+✨ Deployment complete! Take a peek over at https://hlafreshfarm.pages.dev
+```
+
+> **Lưu ý**: Tên project (`--project-name`) phải khớp với tên bạn đã dùng ở Bước 4, và Pages project phải đã được liên kết với D1 database (`hlafreshfarm-production`) thông qua khai báo `d1_databases` trong `wrangler.jsonc` — Wrangler tự đọc file này khi deploy.
+
+Nếu Pages project chưa tự nhận binding D1, có thể cấu hình thủ công qua Dashboard:
+1. Cloudflare Dashboard → **Workers & Pages** → chọn project `hlafreshfarm`
+2. **Settings** → **Functions** → **D1 database bindings** → **Add binding**
+   - Variable name: `DB`
+   - D1 database: `hlafreshfarm-production`
+3. Save và **redeploy** (deploy lại 1 lần nữa để binding có hiệu lực)
+
+---
+
+## Bước 6. Kiểm tra sau khi Deploy
+
+```bash
+# Kiểm tra trang chủ
+curl -I https://hlafreshfarm.pages.dev/
+
+# Kiểm tra 1 vài trang
+curl -I https://hlafreshfarm.pages.dev/products
+curl -I https://hlafreshfarm.pages.dev/products/nhang-vetiver
+
+# Test API đặt hàng (dữ liệu mẫu — nhớ xoá sau khi test)
+curl -X POST https://hlafreshfarm.pages.dev/api/order \
+  -H "Content-Type: application/json" \
+  -d '{
+    "order": {
+      "customer_name": "Test User",
+      "phone": "0900000000",
+      "address": "123 Test Street"
+    },
+    "items": [
+      { "sku": "HLA-INC-VETIVER-STD", "product_name": "Nhang Vetiver", "price": 80000, "quantity": 1, "subtotal": 80000 }
+    ]
+  }'
+
+# Kiểm tra dữ liệu đã ghi vào D1 production
+npx wrangler d1 execute hlafreshfarm-production --command="SELECT * FROM orders ORDER BY created_at DESC LIMIT 5"
+```
+
+**Xoá dữ liệu test** (nếu có) sau khi kiểm tra xong:
+```bash
+npx wrangler d1 execute hlafreshfarm-production --command="DELETE FROM orders WHERE customer_name = 'Test User'"
+```
+
+---
+
+## Bước 7. Gắn Custom Domain (tuỳ chọn)
+
+Nếu bạn muốn dùng domain `hlafreshfarm.com` thay cho `hlafreshfarm.pages.dev`:
+
+1. Cloudflare Dashboard → project **hlafreshfarm** → tab **Custom domains** → **Set up a custom domain**
+2. Nhập `hlafreshfarm.com` (và/hoặc `www.hlafreshfarm.com`)
+3. Nếu domain đã dùng Cloudflare DNS (nameserver đã chuyển về Cloudflare) → hệ thống tự tạo CNAME, chờ vài phút để propagate
+4. Nếu domain đang ở nơi khác → cần thêm CNAME record thủ công theo hướng dẫn hiển thị trên Dashboard
+
+Kiểm tra:
+```bash
+curl -I https://hlafreshfarm.com/
+```
+
+---
+
+## Quy trình cập nhật sau này (redeploy)
+
+Mỗi khi có thay đổi code:
+
+```bash
+cd /home/user/webapp
+# Nếu có migration mới:
+npx wrangler d1 migrations apply hlafreshfarm-production
+
+# Build & deploy
+npm run build
+npx wrangler pages deploy dist --project-name hlafreshfarm
+```
+
+Nếu chỉ thay đổi giao diện (không đổi schema D1), có thể bỏ qua bước migration.
+
+---
+
+## Xử lý lỗi thường gặp
+
+| Lỗi | Nguyên nhân | Cách xử lý |
+|---|---|---|
+| `Authentication error` khi chạy wrangler | Thiếu/sai `CLOUDFLARE_API_TOKEN` | Kiểm tra lại Bước 0, chạy `npx wrangler whoami` |
+| `D1_ERROR: no such table: orders` trên production | Chưa chạy migration lên production (chỉ chạy `--local`) | Chạy lại Bước 2 **không có** cờ `--local` |
+| API `/api/order` trả về `warning: "not_persisted"` | Pages project chưa bind D1 (`DB`) đúng cách | Kiểm tra `d1_databases` trong `wrangler.jsonc` có `database_id` đúng, và kiểm tra Dashboard → Settings → Functions → D1 bindings |
+| Đổi `database_id` trong `wrangler.jsonc` nhưng deploy không cập nhật | Cần build lại trước khi deploy | Chạy lại `npm run build` rồi `wrangler pages deploy` |
+| `wrangler login` không hoạt động / treo | Sandbox không hỗ trợ OAuth flow | **Không dùng `wrangler login`** — luôn dùng `CLOUDFLARE_API_TOKEN` (Bước 0) |
+| Ảnh/CSS/JS bị 404 sau khi deploy | Thư mục `public/static` không được include trong build output | Kiểm tra `dist/static/` có tồn tại sau `npm run build`; kiểm tra `vite.config.ts` |
+
+---
+
+## Tổng hợp lệnh (copy nhanh)
+
+```bash
+cd /home/user/webapp
+
+# 1. Xác thực
+export CLOUDFLARE_API_TOKEN="your-token"
+npx wrangler whoami
+
+# 2. Tạo D1 production (chỉ 1 lần) — nhớ copy database_id vào wrangler.jsonc sau khi chạy
+npx wrangler d1 create hlafreshfarm-production
+
+# 3. Migrate schema lên production
+npx wrangler d1 migrations apply hlafreshfarm-production
+
+# 4. Build
+npm install
+npm run build
+
+# 5. Tạo Pages project (chỉ 1 lần)
+npx wrangler pages project create hlafreshfarm --production-branch main
+
+# 6. Deploy
+npx wrangler pages deploy dist --project-name hlafreshfarm
+
+# 7. Kiểm tra
+curl -I https://hlafreshfarm.pages.dev/
+npx wrangler d1 execute hlafreshfarm-production --command="SELECT COUNT(*) FROM orders"
+```
