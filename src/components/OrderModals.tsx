@@ -1,4 +1,5 @@
 import type { FC } from 'hono/jsx'
+import { PaymentMethodFields } from './PaymentMethodFields'
 
 // Component chứa: nút giỏ hàng nổi, modal giỏ hàng, modal đặt hàng, toast thông báo, loading spinner
 // Dùng chung cho trang /products và các trang chi tiết sản phẩm
@@ -82,6 +83,7 @@ export const OrderModals: FC = () => {
                 <label for="orderNote">Ghi chú (tùy chọn)</label>
                 <textarea id="orderNote" class="form-input"></textarea>
               </div>
+              <PaymentMethodFields />
               <div class="form-actions">
                 <button type="button" class="btn-detail" onclick="closeOrderFormModal()">Quay lại</button>
                 <button type="submit" class="btn-submit">Xác Nhận Đặt Hàng</button>

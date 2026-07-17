@@ -1,17 +1,22 @@
 import type { FC } from 'hono/jsx'
 import { Layout } from '../../components/Layout'
-import { getProductBySlug } from '../../data/products'
+import type { NavProduct } from '../../components/Layout'
+import type { Product } from '../../lib/db-products'
 import { QuickOrderButton, PriceBlock, ProductToastAndSpinner, QuickOrderFormModal } from '../../components/ProductDetailParts'
 
-const p = getProductBySlug('nu-thao-moc')!
+interface PageProps {
+  product: Product
+  navProducts?: NavProduct[]
+}
 
-export const NuThaoMocPage: FC = () => {
+export const NuThaoMocPage: FC<PageProps> = ({ product: p, navProducts = [] }) => {
   return (
     <Layout
       title="Nụ Thảo Mộc Tự Nhiên - Thanh Lọc Không Khí | HLA FreshFarm"
       description="Nụ thảo mộc 95% bột thảo mộc tự nhiên từ ngải cứu, vỏ bưởi, tía tô, sả, Vetiver. Hương thanh sạch, khử mùi, xua côn trùng."
       activePath="/products/nu-thao-moc"
       ogImage={p.image}
+      navProducts={navProducts}
     >
       <section class={`relative gradient-bg text-white py-16 ${p.theme}`}>
         <div class="container mx-auto px-4 max-w-5xl grid md:grid-cols-2 gap-10 items-center">
@@ -24,7 +29,7 @@ export const NuThaoMocPage: FC = () => {
               <div>20-30 phút/nụ</div>
               <div>Thiền – Yoga – Spa</div>
             </div>
-            <QuickOrderButton sku={p.sku} name={p.name} price={p.priceSale} image={p.image} />
+            <QuickOrderButton sku={p.sku} name={p.name} price={p.price_sale} image={p.image} />
           </div>
           <img src={p.image} alt={p.name} class="rounded-2xl shadow-2xl w-full object-cover" />
         </div>
@@ -124,9 +129,9 @@ export const NuThaoMocPage: FC = () => {
         <div class="container mx-auto px-4 max-w-3xl text-center">
           <h2 class="text-3xl font-bold heading-font mb-6">Đặt Hàng Ngay</h2>
           <p class="text-gray-300 mb-6">Mang hương thảo mộc tự nhiên về không gian sống của bạn</p>
-          <PriceBlock priceOriginal={p.priceOriginal} priceSale={p.priceSale} />
+          <PriceBlock priceOriginal={p.price_original} priceSale={p.price_sale} />
           <div class="flex justify-center mt-8">
-            <QuickOrderButton sku={p.sku} name={p.name} price={p.priceSale} image={p.image} />
+            <QuickOrderButton sku={p.sku} name={p.name} price={p.price_sale} image={p.image} />
           </div>
         </div>
       </section>

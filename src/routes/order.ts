@@ -12,6 +12,7 @@ interface OrderPayload {
     total_quantity: number
     total_amount: number
     source?: string
+    payment_method?: string
   }
   items: Array<{
     sku: string
@@ -55,6 +56,7 @@ orderRoutes.post('/', async (c) => {
   }
 
   const orderCode = order.order_id && order.order_id.trim() ? order.order_id.trim() : generateOrderCode()
+  const paymentMethod = order.payment_method === 'bank_transfer' ? 'bank_transfer' : 'cod'
 
   try {
     const db = c.env.DB
@@ -72,8 +74,8 @@ orderRoutes.post('/', async (c) => {
 
     const insertOrder = await db
       .prepare(
-        `INSERT INTO orders (order_code, customer_name, phone, email, address, note, total_quantity, total_amount, source, status)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'new')`
+        `INSERT INTO orders (order_code, customer_name, phone, email, address, note, total_quantity, total_amount, source, payment_method, status)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'moi')`
       )
       .bind(
         orderCode,
@@ -84,7 +86,8 @@ orderRoutes.post('/', async (c) => {
         order.note?.trim() || null,
         totalQuantity,
         totalAmount,
-        order.source || 'website'
+        order.source || 'website',
+        paymentMethod
       )
       .run()
 

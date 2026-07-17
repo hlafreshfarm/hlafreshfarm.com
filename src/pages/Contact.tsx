@@ -1,12 +1,14 @@
 import type { FC } from 'hono/jsx'
 import { Layout, SITE_PHONE_LINK, SITE_PHONE, SITE_EMAIL, SITE_ADDRESS } from '../components/Layout'
+import type { NavProduct } from '../components/Layout'
 
-export const Contact: FC = () => {
+export const Contact: FC<{ navProducts?: NavProduct[] }> = ({ navProducts = [] }) => {
   return (
     <Layout
       title="Liên Hệ - Kết Nối Từ Đất | HLA FreshFarm"
       description="Liên hệ với HLA FreshFarm - Hợp tác nông nghiệp bền vững, sản phẩm Vetiver nguyên chất. Chúng tôi luôn sẵn sàng lắng nghe và đồng hành cùng bạn."
       activePath="/contact"
+      navProducts={navProducts}
     >
       {/* Hero */}
       <section class="gradient-bg text-white py-20">

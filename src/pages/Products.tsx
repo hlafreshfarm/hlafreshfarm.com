@@ -1,14 +1,22 @@
 import type { FC } from 'hono/jsx'
 import { Layout, SITE_PHONE_LINK, SITE_PHONE } from '../components/Layout'
-import { products, formatPrice } from '../data/products'
+import { formatPrice, type Product, type Category } from '../lib/db-products'
 import { OrderModals } from '../components/OrderModals'
+import type { NavProduct } from '../components/Layout'
 
-export const Products: FC = () => {
+interface ProductsProps {
+  products: Product[]
+  categories: Category[]
+  navProducts: NavProduct[]
+}
+
+export const Products: FC<ProductsProps> = ({ products, categories, navProducts }) => {
   return (
     <Layout
       title="Sản Phẩm - Nông Sản Sạch Từ Quê Hương | HLA FreshFarm"
-      description="Khám phá các sản phẩm nông sản sạch từ Quảng Bình: Nhang Vetiver, Nụ Vetiver, Nụ Thảo Mộc, Nụ Trầm, Hồng Treo Gió, Khoai Deo Quảng Bình. 100% tự nhiên, thủ công truyền thống."
+      description="Khám phá các sản phẩm nông sản sạch từ Quảng Bình: Nhang Thơm, Nụ Hương Thảo Mộc, Đặc Sản Quê. 100% tự nhiên, thủ công truyền thống."
       activePath="/products"
+      navProducts={navProducts}
     >
       {/* Hero */}
       <section class="relative gradient-bg text-white py-20">
@@ -27,30 +35,30 @@ export const Products: FC = () => {
         <div class="container mx-auto px-4">
           <div class="category-filter">
             <button class="filter-btn active" onclick="filterProducts('all', this)">Tất cả</button>
-            <button class="filter-btn" onclick="filterProducts('huong', this)">Hương thơm - Xông</button>
-            <button class="filter-btn" onclick="filterProducts('thucpham', this)">Đặc sản - Thực phẩm</button>
+            {categories.map((cat) => (
+              <button class="filter-btn" onclick={`filterProducts('${cat.slug}', this)`}>{cat.name}</button>
+            ))}
           </div>
 
           <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
             {products.map((p) => {
-              const category = ['nhang-vetiver', 'nu-vetiver', 'nu-thao-moc', 'nu-tram'].includes(p.slug) ? 'huong' : 'thucpham'
               const qtyId = `qty-${p.slug}`
               return (
-                <div class={`product-card ${p.theme}`} data-category={category}>
+                <div class={`product-card ${p.theme || ''}`} data-category={p.category_slug}>
                   <div class="product-image">
-                    <img src={p.image} alt={p.name} loading="lazy" />
-                    <span class="product-badge gradient-green">{p.badge}</span>
+                    <img src={p.image || ''} alt={p.name} loading="lazy" />
+                    {p.badge ? <span class="product-badge gradient-green">{p.badge}</span> : null}
                   </div>
                   <div class="product-content">
                     <h3 class="product-title">{p.name}</h3>
-                    <p class="product-desc">{p.shortDesc}</p>
+                    <p class="product-desc">{p.short_desc}</p>
                     <div class="product-features">
                       {p.features.map((f) => <span class="feature-tag">{f}</span>)}
                     </div>
                     <div class="price-quantity-row">
                       <div class="product-price">
-                        <span class="price-original">{formatPrice(p.priceOriginal)}</span>
-                        <span class="price-sale">{formatPrice(p.priceSale)}</span>
+                        <span class="price-original">{formatPrice(p.price_original)}</span>
+                        <span class="price-sale">{formatPrice(p.price_sale)}</span>
                       </div>
                       <div class="quantity-control">
                         <input type="number" id={qtyId} value="1" min="1" max="99" />
@@ -58,8 +66,8 @@ export const Products: FC = () => {
                           class="btn-add-cart"
                           data-sku={p.sku}
                           data-name={p.name}
-                          data-price={p.priceSale}
-                          data-image={p.image}
+                          data-price={p.price_sale}
+                          data-image={p.image || ''}
                           data-qty-input={qtyId}
                           onclick="addToCartFromButton(this)"
                         >

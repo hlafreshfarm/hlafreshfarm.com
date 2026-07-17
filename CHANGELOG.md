@@ -9,10 +9,53 @@ Tất cả các thay đổi đáng chú ý của dự án **HLA FreshFarm** đư
 ## [Chưa phát hành]
 
 ### Dự kiến
-- Thêm xác thực cho endpoint `GET /api/order` (hiện đang mở công khai)
-- Trang quản trị (admin dashboard) xem/xử lý đơn hàng
+- UI "Quản lý nhân viên" trong trang admin (hiện phải tạo tài khoản staff qua `wrangler d1 execute`)
+- Trang đổi mật khẩu tự phục vụ cho admin/staff
 - Gửi email/thông báo tự động khi có đơn hàng mới
 - Deploy chính thức lên Cloudflare Pages production
+
+---
+
+## [2.0.0] — 2026-07-17
+
+### Thêm mới (Added)
+- **Nâng cấp thành website bán hàng đầy đủ** theo PRD "HLA FreshFarm - Website Bán Hàng", giữ nguyên 100% nội dung/thiết kế các trang gốc, chỉ bổ sung tính năng bán hàng
+- **Lựa chọn phương thức thanh toán khi đặt hàng**: `COD` hoặc `Chuyển khoản ngân hàng` (SHB, số TK 99999999, chủ TK Phạm Thanh Thiệu)
+  - Component chia sẻ mới `PaymentMethodFields.tsx`, dùng ở cả modal giỏ hàng và modal đặt hàng nhanh
+  - Trang cảm ơn (`/thanks`) hiển thị thông tin chuyển khoản có điều kiện (mã đơn = nội dung CK) hoặc thông báo COD
+- **Dữ liệu sản phẩm chuyển hoàn toàn sang Cloudflare D1** — xoá bỏ `src/data/products.ts` tĩnh, tất cả trang (Home/About/Products/Video/Privacy/Contact/Thanks + 6 trang chi tiết sản phẩm) nay nhận dữ liệu qua props (`navProducts`, `product`) được fetch từ D1 tại route handler
+- **3 danh mục sản phẩm mới trong D1**: Nhang Thơm, Nụ Hương Thảo Mộc, Đặc Sản Quê (migration `0002_ecommerce_upgrade.sql`, seed `0003_seed_categories_products_admin.sql`)
+- **Trang quản trị (`/admin`)** hoàn toàn mới:
+  - Đăng nhập/đăng xuất (`/dang-nhap`, `/dang-xuat`) — xác thực PBKDF2-SHA256 (100k vòng lặp, Web Crypto API), session lưu D1 (bảng `sessions`), cookie `HttpOnly + Secure + SameSite=Lax`
+  - Middleware `attachUser`, `requireAuth`, `requireAdmin` (`src/middleware/auth.ts`)
+  - **2 vai trò**: `admin` (toàn quyền, CRUD sản phẩm + doanh thu) và `staff` (chỉ xem/cập nhật đơn hàng, không thấy doanh thu, bị chặn 403 ở trang sản phẩm)
+  - Dashboard (`/admin`): đơn mới, đơn hôm nay, doanh thu hôm nay (chỉ admin), top sản phẩm bán chạy
+  - Quản lý đơn hàng (`/admin/don-hang`): danh sách, chi tiết sản phẩm từng đơn, cập nhật trạng thái theo luồng `mới → đang xử lý → đang giao → đã giao / đã hủy`
+  - Quản lý sản phẩm (`/admin/san-pham`, chỉ admin): thêm/sửa/xoá/bật-tắt hiển thị
+  - Layout riêng `AdminLayout.tsx` + stylesheet riêng `public/static/admin.css`
+- **Data access layer mới**: `src/lib/db-orders.ts` (order status workflow, dashboard aggregates), mở rộng `src/lib/db-products.ts` (CRUD đầy đủ: create/update/toggleActive/delete)
+- **`src/lib/auth.ts`**: hashPassword/verifyPassword (PBKDF2), createSession/destroySession/getUserBySession, cookie helpers
+- Cột `payment_method` thêm vào bảng `orders`; trạng thái đơn hàng đổi từ tiếng Anh (`new`) sang tiếng Việt có dấu gạch dưới (`moi`, `dang_xu_ly`, `dang_giao`, `da_giao`, `huy`)
+
+### Thay đổi (Changed)
+- `order.ts`: nhận và validate `payment_method`, đổi trạng thái khởi tạo đơn hàng từ `'new'` sang `'moi'`
+- Tất cả trang sản phẩm chi tiết: đổi field `priceOriginal`/`priceSale` → `price_original`/`price_sale` theo schema D1
+- `ProductDetailParts.tsx`: đổi nguồn `formatPrice` từ `data/products.ts` sang `lib/db-products.ts`
+
+### Xoá bỏ (Removed)
+- `src/data/products.ts` — không còn nguồn dữ liệu tĩnh, toàn bộ dữ liệu sản phẩm nay từ D1
+
+### Đã kiểm tra (Verified)
+- `npm run build` — thành công, `dist/_worker.js` 165.50 kB (gzip 42.41 kB)
+- Migration `0002` + `0003` áp dụng thành công lên D1 local (3 danh mục, 6 sản phẩm, 1 tài khoản admin)
+- Toàn bộ trang công khai (13 route) trả về HTTP 200; `/admin` không đăng nhập → 302 redirect `/dang-nhap`
+- Đăng nhập admin (`admin` / mật khẩu seed) → set cookie session, vào được `/admin`, `/admin/don-hang`, `/admin/san-pham`
+- Tạo tài khoản staff test → đăng nhập → dashboard **không** hiện doanh thu, `/admin/san-pham` → **403**, `/admin/don-hang` → 200 (đã xoá tài khoản test sau khi kiểm tra)
+- `POST /api/order` với `payment_method=cod` và `payment_method=bank_transfer` — cả 2 lưu đúng vào D1, trạng thái khởi tạo `moi`
+- Cập nhật trạng thái đơn hàng qua `/admin/don-hang/:id/trang-thai` — ghi đúng vào D1
+- CRUD sản phẩm qua `/admin/san-pham/*` (tạo/bật-tắt hiển thị/xoá) — đã test và dọn dữ liệu test
+- `/thanks?payment_method=bank_transfer` hiển thị đúng thông tin ngân hàng SHB/99999999/Phạm Thanh Thiệu; `payment_method=cod` hiển thị thông báo COD
+- Kiểm tra console trình duyệt (Playwright) trên `/`, `/products`, `/products/nhang-vetiver`, `/dang-nhap` — không có lỗi JavaScript runtime (chỉ có warning CDN Tailwind, không liên quan)
 
 ---
 

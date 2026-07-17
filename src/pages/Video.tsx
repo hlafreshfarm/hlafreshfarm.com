@@ -1,12 +1,14 @@
 import type { FC } from 'hono/jsx'
 import { Layout, SITE_PHONE_LINK, SITE_PHONE } from '../components/Layout'
+import type { NavProduct } from '../components/Layout'
 
-export const Video: FC = () => {
+export const Video: FC<{ navProducts?: NavProduct[] }> = ({ navProducts = [] }) => {
   return (
     <Layout
       title="Video Giới Thiệu | HLA FreshFarm - Nhang Vetiver Nguyên Chất"
       description="Khám phá quy trình sản xuất nhang Vetiver nguyên chất tại HLA FreshFarm Quảng Bình. Video giới thiệu sản phẩm, hướng dẫn sử dụng và đánh giá khách hàng."
       activePath="/video"
+      navProducts={navProducts}
     >
       {/* Hero */}
       <section class="gradient-bg text-white py-20">

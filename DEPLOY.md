@@ -80,20 +80,31 @@ database_id = "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
 
 ## Bước 2. Áp dụng Migration lên D1 Production
 
-File migration đã có sẵn tại `migrations/0001_initial_schema.sql` (tạo 3 bảng: `orders`, `order_items`, `contact_messages`).
+Có 3 file migration cần áp dụng theo thứ tự:
+- `migrations/0001_initial_schema.sql` — tạo `orders`, `order_items`, `contact_messages`
+- `migrations/0002_ecommerce_upgrade.sql` — tạo `categories`, `products`, `admin_users`, `sessions` + thêm cột `payment_method` vào `orders`
+- `migrations/0003_seed_categories_products_admin.sql` — seed dữ liệu mẫu: 3 danh mục, 6 sản phẩm, **1 tài khoản admin** (username `admin`, mật khẩu xem trong README mục 7 — **đổi ngay sau khi deploy**)
 
 ```bash
 cd /home/user/webapp
 npx wrangler d1 migrations apply hlafreshfarm-production
 ```
 
-Wrangler sẽ hỏi xác nhận (nếu chạy tương tác) — chọn **yes**. Nếu chạy non-interactive, dùng thêm cờ tự động xác nhận hoặc kiểm tra phiên bản wrangler hỗ trợ (`--yes` nếu có).
+Lệnh này tự động áp dụng **tất cả migration chưa chạy** theo đúng thứ tự. Wrangler sẽ hỏi xác nhận (nếu chạy tương tác) — chọn **yes**. Nếu chạy non-interactive, dùng thêm cờ tự động xác nhận hoặc kiểm tra phiên bản wrangler hỗ trợ (`--yes` nếu có).
 
 Kiểm tra bảng đã tạo thành công:
 ```bash
 npx wrangler d1 execute hlafreshfarm-production --command="SELECT name FROM sqlite_master WHERE type='table'"
 ```
-Kết quả nên có: `orders`, `order_items`, `contact_messages` (và bảng nội bộ `d1_migrations`, `_cf_KV`).
+Kết quả nên có: `orders`, `order_items`, `contact_messages`, `categories`, `products`, `admin_users`, `sessions` (và bảng nội bộ `d1_migrations`, `_cf_KV`).
+
+Kiểm tra seed dữ liệu:
+```bash
+npx wrangler d1 execute hlafreshfarm-production --command="SELECT username, role FROM admin_users"
+npx wrangler d1 execute hlafreshfarm-production --command="SELECT name, slug FROM categories"
+```
+
+> ⚠️ **Quan trọng — đổi mật khẩu admin sau khi deploy production**: Tài khoản `admin` seed sẵn dùng mật khẩu mặc định (xem README mục 7). Sau khi deploy, đăng nhập ngay và đổi mật khẩu (hiện chưa có UI đổi mật khẩu — có thể tạo hash mới theo hướng dẫn ở README mục 9 và `UPDATE` trực tiếp qua `wrangler d1 execute`).
 
 ---
 

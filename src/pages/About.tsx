@@ -1,5 +1,6 @@
 import type { FC } from 'hono/jsx'
 import { Layout } from '../components/Layout'
+import type { NavProduct } from '../components/Layout'
 
 const JOURNEY_STEPS = [
   {
@@ -104,12 +105,13 @@ const TIMELINE = [
   { title: 'Vươn Ra Thị Trường', subtitle: 'Lan tỏa giá trị Việt', body: 'Từ vùng đất cát nghèo, HLA FreshFarm từng bước đưa sản phẩm ra thị trường. Con đường: Chậm nhưng chắc – Nhỏ nhưng sâu – Bền nhưng thật.' }
 ]
 
-export const About: FC = () => {
+export const About: FC<{ navProducts?: NavProduct[] }> = ({ navProducts = [] }) => {
   return (
     <Layout
       title="Về Chúng Tôi - Hành Trình Thương Hiệu | HLA FreshFarm"
       description="Hành trình HLA FreshFarm từ đất cát quê hương Quảng Bình đến những giá trị bền vững. Câu chuyện về Vetiver và trách nhiệm với thiên nhiên."
       activePath="/about"
+      navProducts={navProducts}
     >
       {/* Hero */}
       <section class="gradient-bg text-white py-20">

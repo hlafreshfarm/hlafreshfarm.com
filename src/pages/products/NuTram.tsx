@@ -1,17 +1,22 @@
 import type { FC } from 'hono/jsx'
 import { Layout } from '../../components/Layout'
-import { getProductBySlug } from '../../data/products'
+import type { NavProduct } from '../../components/Layout'
+import type { Product } from '../../lib/db-products'
 import { QuickOrderButton, PriceBlock, ProductToastAndSpinner, QuickOrderFormModal } from '../../components/ProductDetailParts'
 
-const p = getProductBySlug('nu-tram')!
+interface PageProps {
+  product: Product
+  navProducts?: NavProduct[]
+}
 
-export const NuTramPage: FC = () => {
+export const NuTramPage: FC<PageProps> = ({ product: p, navProducts = [] }) => {
   return (
     <Layout
       title="Nụ Trầm Nguyên Chất - Thư Thái & Thiền Định | HLA FreshFarm"
       description="Nụ trầm 93% bột trầm nguyên chất. Hương ấm dịu, thanh lọc không gian, nuôi dưỡng sự tĩnh tại. Phù hợp thiền, yoga, trà đạo."
       activePath="/products/nu-tram"
       ogImage={p.image}
+      navProducts={navProducts}
     >
       <section class={`relative gradient-bg text-white py-16 ${p.theme}`}>
         <div class="container mx-auto px-4 max-w-5xl grid md:grid-cols-2 gap-10 items-center">
@@ -21,7 +26,7 @@ export const NuTramPage: FC = () => {
               Tinh hoa trầm hương được chắt lọc thành từng nụ nhỏ. Chậm rãi cháy. Âm thầm lan tỏa. Đủ để một không gian lắng lại
               – và một tâm trí an yên.
             </p>
-            <QuickOrderButton sku={p.sku} name={p.name} price={p.priceSale} image={p.image} />
+            <QuickOrderButton sku={p.sku} name={p.name} price={p.price_sale} image={p.image} />
           </div>
           <img src={p.image} alt={p.name} class="rounded-2xl shadow-2xl w-full object-cover" />
         </div>
@@ -93,9 +98,9 @@ export const NuTramPage: FC = () => {
         <div class="container mx-auto px-4 max-w-3xl text-center">
           <h2 class="text-3xl font-bold heading-font mb-6">Khi Bạn Cần Một Không Gian An Yên</h2>
           <p class="text-gray-300 mb-6">Đặt hàng ngay hôm nay để trải nghiệm sự tĩnh tại từ nụ trầm nguyên chất</p>
-          <PriceBlock priceOriginal={p.priceOriginal} priceSale={p.priceSale} />
+          <PriceBlock priceOriginal={p.price_original} priceSale={p.price_sale} />
           <div class="flex justify-center gap-4 mt-8">
-            <QuickOrderButton sku={p.sku} name={p.name} price={p.priceSale} image={p.image} />
+            <QuickOrderButton sku={p.sku} name={p.name} price={p.price_sale} image={p.image} />
             <a href="tel:0983946707" class="border-2 border-white text-white px-6 py-4 rounded-xl font-bold hover:bg-white hover:text-green-700 transition">
               <i class="fas fa-phone-alt mr-2"></i>0983 946 707
             </a>

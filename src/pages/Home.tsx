@@ -1,5 +1,6 @@
 import type { FC } from 'hono/jsx'
 import { Layout, SITE_PHONE_LINK, SITE_PHONE } from '../components/Layout'
+import type { NavProduct } from '../components/Layout'
 
 const NAV_CARDS = [
   {
@@ -46,12 +47,13 @@ const NAV_CARDS = [
   }
 ]
 
-export const Home: FC = () => {
+export const Home: FC<{ navProducts?: NavProduct[] }> = ({ navProducts = [] }) => {
   return (
     <Layout
       title="HLA FreshFarm | Nông Sản Sạch Quảng Bình – Vetiver Tự Nhiên 100%"
       description="HLA FreshFarm chuyên Vetiver và nông sản sạch từ Quảng Bình. Sản phẩm 100% tự nhiên, thủ công truyền thống, không hóa chất, an toàn cho sức khỏe và không gian sống."
       activePath="/"
+      navProducts={navProducts}
     >
       {/* HERO */}
       <section

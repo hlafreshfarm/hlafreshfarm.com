@@ -1,17 +1,22 @@
 import type { FC } from 'hono/jsx'
 import { Layout, SITE_PHONE_LINK, SITE_PHONE } from '../../components/Layout'
-import { getProductBySlug, formatPrice } from '../../data/products'
+import type { NavProduct } from '../../components/Layout'
+import type { Product } from '../../lib/db-products'
 import { QuickOrderButton, PriceBlock, ProductToastAndSpinner, QuickOrderFormModal } from '../../components/ProductDetailParts'
 
-const p = getProductBySlug('nhang-vetiver')!
+interface PageProps {
+  product: Product
+  navProducts?: NavProduct[]
+}
 
-export const NhangVetiverPage: FC = () => {
+export const NhangVetiverPage: FC<PageProps> = ({ product: p, navProducts = [] }) => {
   return (
     <Layout
       title="Nhang Vetiver Nguyên Chất - Hương Sạch Quảng Bình | HLA FreshFarm"
       description="Nhang Vetiver 100% tự nhiên từ rễ Vetiver Quảng Bình. Ít khói, thơm dịu, không cay mắt. Phù hợp thờ cúng, thiền, yoga, xông nhà."
       activePath="/products/nhang-vetiver"
       ogImage={p.image}
+      navProducts={navProducts}
     >
       <section class={`relative gradient-bg text-white py-16 ${p.theme}`}>
         <div class="container mx-auto px-4 max-w-5xl grid md:grid-cols-2 gap-10 items-center">
@@ -25,7 +30,7 @@ export const NhangVetiverPage: FC = () => {
               <li><i class="fas fa-check text-green-400 mr-2"></i>Thích hợp thờ cúng, thiền, yoga, xông nhà</li>
             </ul>
             <div class="flex gap-4">
-              <QuickOrderButton sku={p.sku} name={p.name} price={p.priceSale} image={p.image} />
+              <QuickOrderButton sku={p.sku} name={p.name} price={p.price_sale} image={p.image} />
             </div>
           </div>
           <img src={p.image} alt={p.name} class="rounded-2xl shadow-2xl w-full object-cover" />
@@ -173,12 +178,12 @@ export const NhangVetiverPage: FC = () => {
         <div class="container mx-auto px-4 max-w-3xl text-center">
           <div class="badge-green mb-4">🎁 Ưu Đãi Đặc Biệt Hôm Nay</div>
           <h2 class="text-3xl font-bold heading-font mb-6">COMBO NHANG VETIVER 500G</h2>
-          <PriceBlock priceOriginal={p.priceOriginal} priceSale={p.priceSale} />
+          <PriceBlock priceOriginal={p.price_original} priceSale={p.price_sale} />
           <p class="text-gray-300 mt-4 mb-8">
             🎁 Túi mẫu mini để dùng thử (Trị giá 50.000đ) &nbsp;|&nbsp; Giao nhanh toàn quốc &nbsp;|&nbsp; Hoàn tiền 100% nếu không hài lòng
           </p>
           <div class="flex justify-center gap-4">
-            <QuickOrderButton sku={p.sku} name={p.name} price={p.priceSale} image={p.image} />
+            <QuickOrderButton sku={p.sku} name={p.name} price={p.price_sale} image={p.image} />
             <a href={SITE_PHONE_LINK} class="border-2 border-white text-white px-6 py-4 rounded-xl font-bold hover:bg-white hover:text-green-700 transition">
               <i class="fas fa-phone-alt mr-2"></i>{SITE_PHONE}
             </a>

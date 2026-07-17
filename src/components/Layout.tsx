@@ -1,5 +1,4 @@
 import type { FC } from 'hono/jsx'
-import { products } from '../data/products'
 
 export const SITE_NAME = 'HLA FreshFarm'
 export const SITE_PHONE = '0972 726 829'
@@ -8,6 +7,17 @@ export const SITE_PHONE_ALT = '0983 946 707'
 export const SITE_EMAIL = 'info@hlafreshfarm.com'
 export const SITE_ADDRESS = 'Xóm 02, Hà Thiệp, Quảng Ninh, Quảng Trị'
 
+export const BANK_NAME = 'Ngân hàng SHB'
+export const BANK_ACCOUNT_NUMBER = '99999999'
+export const BANK_ACCOUNT_HOLDER = 'Phạm Thanh Thiệu'
+
+// Sản phẩm dùng cho menu điều hướng (nav dropdown) — truyền từ D1 qua middleware ở index.tsx
+export interface NavProduct {
+  slug: string
+  name: string
+  icon: string | null
+}
+
 interface LayoutProps {
   title: string
   description: string
@@ -15,6 +25,7 @@ interface LayoutProps {
   ogImage?: string
   children: any
   extraStyle?: string
+  navProducts?: NavProduct[]
 }
 
 const NAV_LINKS = [
@@ -23,7 +34,15 @@ const NAV_LINKS = [
   { href: '/about', label: 'Về chúng tôi', icon: 'fa-users' }
 ]
 
-export const Layout: FC<LayoutProps> = ({ title, description, activePath = '', ogImage, children, extraStyle }) => {
+export const Layout: FC<LayoutProps> = ({
+  title,
+  description,
+  activePath = '',
+  ogImage,
+  children,
+  extraStyle,
+  navProducts = []
+}) => {
   return (
     <html lang="vi">
       <head>
@@ -56,16 +75,16 @@ export const Layout: FC<LayoutProps> = ({ title, description, activePath = '', o
         {extraStyle ? <style dangerouslySetInnerHTML={{ __html: extraStyle }}></style> : null}
       </head>
       <body class="bg-white">
-        <Header activePath={activePath} />
+        <Header activePath={activePath} navProducts={navProducts} />
         {children}
-        <Footer />
+        <Footer navProducts={navProducts} />
         <script src="/static/app.js"></script>
       </body>
     </html>
   )
 }
 
-const Header: FC<{ activePath: string }> = ({ activePath }) => {
+const Header: FC<{ activePath: string; navProducts: NavProduct[] }> = ({ activePath, navProducts }) => {
   return (
     <header class="gradient-bg text-white py-3 sticky top-0 z-40 shadow-lg">
       <div class="container mx-auto px-4 flex justify-between items-center">
@@ -100,9 +119,9 @@ const Header: FC<{ activePath: string }> = ({ activePath }) => {
               <i class="fas fa-chevron-down ml-1 text-xs"></i>
             </a>
             <div class="absolute left-0 mt-2 w-60 bg-white text-gray-700 rounded-lg shadow-lg opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200">
-              {products.map((p) => (
+              {navProducts.map((p) => (
                 <a href={`/products/${p.slug}`} class="flex items-center px-4 py-2 hover:bg-green-100">
-                  <i class={`fas ${p.icon} mr-3 text-green-600`}></i>
+                  <i class={`fas ${p.icon || 'fa-box'} mr-3 text-green-600`}></i>
                   {p.name}
                 </a>
               ))}
@@ -137,9 +156,9 @@ const Header: FC<{ activePath: string }> = ({ activePath }) => {
               <i class="fas fa-chevron-down text-xs"></i>
             </button>
             <div id="mobile-submenu" class="hidden mt-2 ml-4 space-y-2 text-xs">
-              {products.map((p) => (
+              {navProducts.map((p) => (
                 <a href={`/products/${p.slug}`} class="block hover:text-green-300 py-1">
-                  <i class={`fas ${p.icon} mr-2`}></i>
+                  <i class={`fas ${p.icon || 'fa-box'} mr-2`}></i>
                   {p.name}
                 </a>
               ))}
@@ -154,7 +173,7 @@ const Header: FC<{ activePath: string }> = ({ activePath }) => {
   )
 }
 
-const Footer: FC = () => {
+const Footer: FC<{ navProducts: NavProduct[] }> = ({ navProducts }) => {
   return (
     <footer class="brown-bg text-white pt-16 pb-8">
       <div class="container mx-auto px-4">
@@ -192,7 +211,7 @@ const Footer: FC = () => {
           <div>
             <h3 class="font-bold text-lg mb-4 heading-font">Sản Phẩm</h3>
             <ul class="space-y-2 text-sm text-gray-300">
-              {products.map((p) => (
+              {navProducts.map((p) => (
                 <li><a href={`/products/${p.slug}`} class="hover:text-white">{p.name}</a></li>
               ))}
               <li><a href="/chinh-sach-bao-mat" class="hover:text-white">Chính sách bảo mật</a></li>

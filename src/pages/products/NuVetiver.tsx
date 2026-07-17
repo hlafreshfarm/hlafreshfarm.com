@@ -1,17 +1,22 @@
 import type { FC } from 'hono/jsx'
 import { Layout, SITE_PHONE_LINK, SITE_PHONE } from '../../components/Layout'
-import { getProductBySlug } from '../../data/products'
+import type { NavProduct } from '../../components/Layout'
+import type { Product } from '../../lib/db-products'
 import { QuickOrderButton, PriceBlock, ProductToastAndSpinner, QuickOrderFormModal } from '../../components/ProductDetailParts'
 
-const p = getProductBySlug('nu-vetiver')!
+interface PageProps {
+  product: Product
+  navProducts?: NavProduct[]
+}
 
-export const NuVetiverPage: FC = () => {
+export const NuVetiverPage: FC<PageProps> = ({ product: p, navProducts = [] }) => {
   return (
     <Layout
       title="Nụ Vetiver Nguyên Chất - Hương Đất Sâu Lắng | HLA FreshFarm"
       description="Nụ Vetiver 95% bột rễ Vetiver Quảng Bình nguyên chất. Hương đất sâu lắng, bình an, ổn định. Phù hợp thiền định, yoga, thư giãn."
       activePath="/products/nu-vetiver"
       ogImage={p.image}
+      navProducts={navProducts}
     >
       <section class={`relative gradient-bg text-white py-16 ${p.theme}`}>
         <div class="container mx-auto px-4 max-w-5xl grid md:grid-cols-2 gap-10 items-center">
@@ -25,7 +30,7 @@ export const NuVetiverPage: FC = () => {
               <div><div class="text-2xl mb-1">⏳</div><p class="text-sm">20-30 phút/nụ</p></div>
               <div><div class="text-2xl mb-1">🧘</div><p class="text-sm">Thiền – Yoga – Thư giãn</p></div>
             </div>
-            <QuickOrderButton sku={p.sku} name={p.name} price={p.priceSale} image={p.image} />
+            <QuickOrderButton sku={p.sku} name={p.name} price={p.price_sale} image={p.image} />
           </div>
           <img src={p.image} alt={p.name} class="rounded-2xl shadow-2xl w-full object-cover" />
         </div>
@@ -137,9 +142,9 @@ export const NuVetiverPage: FC = () => {
         <div class="container mx-auto px-4 max-w-3xl text-center">
           <h2 class="text-3xl font-bold heading-font mb-6">Đặt Hàng Nụ Vetiver Ngay</h2>
           <p class="text-gray-300 mb-6">Hãy để không gian của bạn được lắng sâu với hương đất từ rễ Vetiver Quảng Bình</p>
-          <PriceBlock priceOriginal={p.priceOriginal} priceSale={p.priceSale} />
+          <PriceBlock priceOriginal={p.price_original} priceSale={p.price_sale} />
           <div class="flex justify-center gap-4 mt-8">
-            <QuickOrderButton sku={p.sku} name={p.name} price={p.priceSale} image={p.image} />
+            <QuickOrderButton sku={p.sku} name={p.name} price={p.price_sale} image={p.image} />
             <a href="tel:0983946707" class="border-2 border-white text-white px-6 py-4 rounded-xl font-bold hover:bg-white hover:text-green-700 transition">
               <i class="fas fa-phone-alt mr-2"></i>0983 946 707
             </a>

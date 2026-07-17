@@ -205,6 +205,29 @@ function renderOrderSummary() {
   if (totalEl) totalEl.textContent = formatPrice(totalPrice)
 }
 
+// ---------- Payment method selection ----------
+function selectPaymentMethod(method, optionEl) {
+  document.querySelectorAll('.payment-method-option').forEach((el) => el.classList.remove('active'))
+  if (optionEl) optionEl.classList.add('active')
+
+  const radios = document.querySelectorAll('input[name="payment_method"]')
+  radios.forEach((r) => { r.checked = r.value === method })
+
+  const bankBox = document.getElementById('bankInfoBox')
+  if (bankBox) {
+    if (method === 'bank_transfer') {
+      bankBox.classList.add('show')
+    } else {
+      bankBox.classList.remove('show')
+    }
+  }
+}
+
+function getSelectedPaymentMethod() {
+  const checked = document.querySelector('input[name="payment_method"]:checked')
+  return checked ? checked.value : 'cod'
+}
+
 // ---------- Single-product quick order (product detail pages) ----------
 function openQuickOrderModal(sku, productName, priceValue, imageUrl) {
   cart = [{ sku, name: productName, priceValue: Number(priceValue), imageUrl, quantity: 1 }]
@@ -291,6 +314,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0)
       const totalPrice = cart.reduce((sum, item) => sum + item.priceValue * item.quantity, 0)
       const orderId = generateOrderId()
+      const paymentMethod = getSelectedPaymentMethod()
 
       const payload = {
         order: {
@@ -302,7 +326,8 @@ document.addEventListener('DOMContentLoaded', () => {
           note,
           total_quantity: totalItems,
           total_amount: totalPrice,
-          source: 'website'
+          source: 'website',
+          payment_method: paymentMethod
         },
         items: cart.map((item) => ({
           sku: item.sku,
@@ -334,7 +359,7 @@ document.addEventListener('DOMContentLoaded', () => {
           closeOrderFormModal()
           checkoutForm.reset()
           setTimeout(() => {
-            window.location.href = '/thanks?order_id=' + encodeURIComponent(orderId)
+            window.location.href = '/thanks?order_id=' + encodeURIComponent(orderId) + '&payment_method=' + encodeURIComponent(paymentMethod)
           }, 1500)
         } else {
           const errorData = await response.json().catch(() => ({}))

@@ -1,12 +1,14 @@
 import type { FC } from 'hono/jsx'
 import { Layout } from '../components/Layout'
+import type { NavProduct } from '../components/Layout'
 
-export const Privacy: FC = () => {
+export const Privacy: FC<{ navProducts?: NavProduct[] }> = ({ navProducts = [] }) => {
   return (
     <Layout
       title="Chính Sách Bảo Mật | HLA FreshFarm"
       description="Chính sách bảo mật thông tin khách hàng của HLA FreshFarm - Cam kết bảo vệ quyền riêng tư và dữ liệu cá nhân."
       activePath="/chinh-sach-bao-mat"
+      navProducts={navProducts}
     >
       <section class="gradient-bg text-white py-16">
         <div class="container mx-auto px-4 text-center max-w-3xl">

@@ -1,49 +1,52 @@
-# HLA FreshFarm — Website Full-Stack
+# HLA FreshFarm — Website Bán Hàng (Full-Stack E-commerce)
 
 Website chính thức của **HLA FreshFarm** — thương hiệu nông sản sạch từ Quảng Bình / Quảng Trị, chuyên về nhang & nụ hương thảo mộc từ cỏ Vetiver, trầm hương, cùng các sản phẩm nông sản: hồng treo gió, khoai deo Quảng Bình.
 
-Dự án này là bản **viết lại full-stack** từ website tĩnh gốc [hlafreshfarm.com](https://hlafreshfarm.com) (HTML/JS thuần, form đặt hàng chỉ giả lập, gọi tới một API không tồn tại `api.hlafreshfarm.com`). Bản mới giữ **nguyên vẹn nội dung, hình ảnh, thiết kế và trải nghiệm người dùng gốc**, đồng thời có **backend thật** với cơ sở dữ liệu bền vững trên Cloudflare D1.
+Dự án bắt đầu là bản **viết lại full-stack** từ website tĩnh gốc [hlafreshfarm.com](https://hlafreshfarm.com), sau đó được **nâng cấp thành website bán hàng đầy đủ** theo PRD "HLA FreshFarm - Website Bán Hàng": thêm luồng đặt hàng với lựa chọn phương thức thanh toán (COD / chuyển khoản), và một **trang quản trị (admin panel)** để quản lý đơn hàng, sản phẩm, với phân quyền Admin/Nhân viên. Toàn bộ nội dung, hình ảnh, thiết kế các trang gốc (Trang chủ, Giới thiệu, Video, Chính sách bảo mật...) được **giữ nguyên vẹn**.
 
 ---
 
 ## 1. Mục tiêu dự án
 
-- Tái tạo 100% nội dung & giao diện của website gốc (9 trang) trên kiến trúc hiện đại: Hono + Cloudflare Workers/Pages
-- Thay thế API đặt hàng giả bằng backend thật, lưu đơn hàng và liên hệ vào cơ sở dữ liệu quan hệ (Cloudflare D1)
-- Giữ trải nghiệm giỏ hàng phía client (localStorage) mượt mà như bản gốc, nhưng dữ liệu đặt hàng cuối cùng được **ghi nhận thật** trên server
+- Tái tạo 100% nội dung & giao diện của website gốc trên kiến trúc hiện đại: Hono + Cloudflare Workers/Pages
+- Cho phép khách hàng **mua hàng không cần tài khoản** (guest checkout), chọn phương thức thanh toán COD hoặc chuyển khoản ngân hàng
+- Cung cấp **trang quản trị nội bộ** cho Admin (toàn quyền, gồm CRUD sản phẩm + xem báo cáo doanh thu) và Nhân viên (chỉ xem/cập nhật trạng thái đơn hàng)
+- Toàn bộ dữ liệu sản phẩm, danh mục, đơn hàng, tài khoản quản trị được lưu bền vững trên Cloudflare D1 — không có dữ liệu tĩnh/giả trong code
 - Sẵn sàng triển khai production trên Cloudflare Pages với chi phí vận hành tối thiểu (edge, serverless)
 
 ## 2. Tính năng đã hoàn thành
 
-### Giao diện / Nội dung
-- ✅ Trang chủ (`/`) — hero, danh mục điều hướng nhanh, CTA
-- ✅ Về chúng tôi (`/about`) — câu chuyện thương hiệu, hành trình 6 giai đoạn, timeline 4 cột mốc, video giới thiệu
-- ✅ Danh sách sản phẩm (`/products`) — lọc theo nhóm (tất cả / hương / thực phẩm), thêm vào giỏ với số lượng tùy chọn
-- ✅ 6 trang chi tiết sản phẩm, mỗi trang có: hero riêng theo theme màu, thành phần/nguồn gốc, công dụng, bảng so sánh (với sản phẩm có hoá chất), đánh giá khách hàng, hướng dẫn sử dụng, khối đặt hàng nhanh
-- ✅ Liên hệ (`/contact`) — thông tin liên hệ + form gửi tin nhắn
-- ✅ Video giới thiệu (`/video`) — nhúng YouTube + thư viện ảnh
-- ✅ Chính sách bảo mật (`/chinh-sach-bao-mat`)
-- ✅ Trang cảm ơn sau đặt hàng (`/thanks`)
-- ✅ SEO: meta tags, Open Graph, Twitter Card, canonical link riêng cho từng trang
-- ✅ Responsive đầy đủ (mobile menu, submenu sản phẩm)
+### Giao diện / Nội dung (giữ nguyên từ bản gốc)
+- ✅ Trang chủ (`/`), Về chúng tôi (`/about`), Video giới thiệu (`/video`), Chính sách bảo mật (`/chinh-sach-bao-mat`), Liên hệ (`/contact`)
+- ✅ Danh sách sản phẩm (`/products`) và 6 trang chi tiết sản phẩm — **nay lấy dữ liệu (giá, tồn tại, mô tả) trực tiếp từ Cloudflare D1** thay vì file tĩnh
+- ✅ Menu điều hướng sản phẩm (header) cũng lấy động từ D1 (`navProducts`)
+- ✅ SEO, responsive, mobile menu — không đổi
 
-### Giỏ hàng & Đặt hàng
+### Giỏ hàng & Đặt hàng (khách/guest — không cần đăng nhập)
 - ✅ Giỏ hàng lưu tại `localStorage` (`hla_cart`), badge số lượng nổi trên toàn site
-- ✅ Modal giỏ hàng: xem, sửa số lượng, xoá sản phẩm, xem tổng tiền
-- ✅ Modal đặt hàng nhanh (quick order) ngay trên từng trang chi tiết sản phẩm — đặt riêng 1 sản phẩm không cần qua giỏ hàng
-- ✅ Rate-limit chống spam: tối đa 5 đơn/giờ, theo dõi qua `localStorage` (`hla_order_history`)
-- ✅ Honeypot field ẩn chống bot trên cả form đặt hàng và form liên hệ
-- ✅ Validate số điện thoại (10-11 số) và email ở **cả client và server**
+- ✅ Modal giỏ hàng và modal đặt hàng nhanh (quick order) trên trang chi tiết sản phẩm
+- ✅ **Lựa chọn phương thức thanh toán khi đặt hàng**: `COD` (thanh toán khi nhận hàng) hoặc `Chuyển khoản ngân hàng` (component chia sẻ `PaymentMethodFields`)
+- ✅ Trang cảm ơn (`/thanks`) hiển thị **thông tin chuyển khoản** (ngân hàng SHB, số tài khoản, tên chủ tài khoản, nội dung CK = mã đơn) khi khách chọn chuyển khoản; hiển thị thông báo COD khi khách chọn COD
+- ✅ Rate-limit chống spam (tối đa 5 đơn/giờ), honeypot field, validate SĐT/email ở cả client và server
 
-### Backend (mới, khác biệt so với bản gốc)
-- ✅ `POST /api/order` — nhận đơn hàng, validate, **ghi thật vào Cloudflare D1** (bảng `orders` + `order_items`), sinh mã đơn hàng dạng `HLA-YYYYMMDD-HHMMSS-RRR`
-- ✅ `GET /api/order` — liệt kê 50 đơn hàng gần nhất (endpoint quản trị cơ bản)
-- ✅ `POST /api/contact` — nhận tin nhắn liên hệ, ghi vào bảng `contact_messages`
-- ✅ Toàn bộ dữ liệu được lưu bền vững, có thể truy vấn lại bất cứ lúc nào qua `wrangler d1 execute`
+### Trang quản trị (`/admin`) — yêu cầu đăng nhập
+- ✅ Đăng nhập (`/dang-nhap`) / Đăng xuất (`/dang-xuat`) — xác thực bằng **mật khẩu hash PBKDF2-SHA256** (100.000 vòng lặp, Web Crypto API), session lưu trong D1 (bảng `sessions`), cookie `HttpOnly + Secure + SameSite=Lax`, hết hạn sau 7 ngày
+- ✅ **2 vai trò (role)**:
+  - **`admin`**: toàn quyền — dashboard đầy đủ (kèm doanh thu), quản lý đơn hàng, **CRUD sản phẩm** (thêm/sửa/xoá/ẩn-hiện)
+  - **`staff`**: chỉ xem dashboard (không thấy doanh thu), xem & cập nhật trạng thái đơn hàng — **không được** truy cập trang quản lý sản phẩm (chặn ở middleware, trả 403)
+- ✅ Dashboard (`/admin`): số đơn hàng mới, số đơn hôm nay, doanh thu hôm nay (chỉ admin), top sản phẩm bán chạy
+- ✅ Quản lý đơn hàng (`/admin/don-hang`): danh sách đơn hàng, chi tiết sản phẩm trong đơn, **cập nhật trạng thái** theo luồng `mới → đang xử lý → đang giao → đã giao / đã hủy`
+- ✅ Quản lý sản phẩm (`/admin/san-pham`, chỉ admin): danh sách, thêm mới, sửa, xoá, **bật/tắt hiển thị** (ẩn khỏi site công khai nhưng không xoá dữ liệu)
+- ✅ Mỗi nhân viên có **tài khoản riêng** (bảng `admin_users`, không dùng tài khoản chung)
+
+### Backend / API
+- ✅ `POST /api/order` — nhận đơn hàng, validate, ghi vào D1 (`orders` + `order_items`) kèm `payment_method`, trạng thái khởi tạo `moi`
+- ✅ `POST /api/contact` — nhận tin nhắn liên hệ, ghi vào `contact_messages`
+- ✅ Toàn bộ route quản trị (`/admin/*`) được bảo vệ bằng middleware `requireAuth`/`requireAdmin`
 
 ## 3. Danh sách route (Entry URIs)
 
-### Trang (render HTML qua Hono JSX)
+### Trang công khai (không cần đăng nhập)
 
 | Path | Method | Mô tả |
 |---|---|---|
@@ -59,16 +62,37 @@ Dự án này là bản **viết lại full-stack** từ website tĩnh gốc [hl
 | `/contact` | GET | Liên hệ |
 | `/video` | GET | Video giới thiệu |
 | `/chinh-sach-bao-mat` | GET | Chính sách bảo mật |
-| `/thanks?order_id=<code>` | GET | Trang cảm ơn (tham số `order_id` không bắt buộc) |
+| `/thanks?order_id=<code>&payment_method=<cod\|bank_transfer>` | GET | Trang cảm ơn sau đặt hàng |
 | `/static/*` | GET | Static assets (CSS, JS, hình ảnh) |
 | `*` | — | 404 fallback |
+
+### Xác thực quản trị
+
+| Path | Method | Mô tả |
+|---|---|---|
+| `/dang-nhap` | GET | Trang đăng nhập |
+| `/dang-nhap` | POST | Xử lý đăng nhập (`username`, `password`) |
+| `/dang-xuat` | POST | Đăng xuất, xoá session |
+
+### Trang quản trị (`/admin/*`, cần đăng nhập — `requireAuth`)
+
+| Path | Method | Vai trò | Mô tả |
+|---|---|---|---|
+| `/admin` | GET | admin, staff | Dashboard (doanh thu chỉ hiện cho admin) |
+| `/admin/don-hang` | GET | admin, staff | Danh sách đơn hàng |
+| `/admin/don-hang/:id/trang-thai` | POST | admin, staff | Cập nhật trạng thái đơn hàng |
+| `/admin/san-pham` | GET | **admin only** | Danh sách sản phẩm (quản lý) |
+| `/admin/san-pham/them` | GET/POST | **admin only** | Thêm sản phẩm mới |
+| `/admin/san-pham/:id/sua` | GET/POST | **admin only** | Sửa sản phẩm |
+| `/admin/san-pham/:id/an-hien` | POST | **admin only** | Bật/tắt hiển thị sản phẩm |
+| `/admin/san-pham/:id/xoa` | POST | **admin only** | Xoá sản phẩm |
 
 ### API (JSON)
 
 | Path | Method | Body request | Response |
 |---|---|---|---|
-| `/api/order` | POST | `{ order: { order_id?, customer_name, phone, email?, address, note?, total_quantity?, total_amount?, source? }, items: [{ sku, product_name, price, quantity, subtotal }] }` | `{ success: true, order_id: "HLA-..." }` hoặc `{ error: "..." }` (400/500) |
-| `/api/order` | GET | — | `{ orders: [...] }` (50 đơn gần nhất, **chưa có xác thực — cần bảo vệ trước khi public**) |
+| `/api/order` | POST | `{ order: { customer_name, phone, email?, address, note?, total_quantity?, total_amount?, source?, payment_method? }, items: [{ sku, product_name, price, quantity, subtotal }] }` | `{ success: true, order_id: "HLA-..." }` hoặc `{ error: "..." }` (400/500) |
+| `/api/order` | GET | — | `{ orders: [...] }` (50 đơn gần nhất) |
 | `/api/contact` | POST | `{ name, phone?, email?, subject?, message }` | `{ success: true }` hoặc `{ error: "..." }` (400/500) |
 
 ## 4. Kiến trúc dữ liệu
@@ -76,6 +100,45 @@ Dự án này là bản **viết lại full-stack** từ website tĩnh gốc [hl
 **Storage**: Cloudflare D1 (SQLite phân tán edge), binding tên `DB`.
 
 ```
+categories
+├── id            INTEGER PK AUTOINCREMENT
+├── name          TEXT NOT NULL          -- Nhang Thơm / Nụ Hương Thảo Mộc / Đặc Sản Quê
+├── slug          TEXT UNIQUE NOT NULL
+└── created_at    DATETIME DEFAULT CURRENT_TIMESTAMP
+
+products
+├── id               INTEGER PK AUTOINCREMENT
+├── category_id       INTEGER → FK categories.id
+├── name              TEXT NOT NULL
+├── slug              TEXT UNIQUE NOT NULL
+├── sku               TEXT UNIQUE NOT NULL
+├── price_original    INTEGER NOT NULL
+├── price_sale        INTEGER NOT NULL
+├── unit              TEXT
+├── badge             TEXT
+├── icon              TEXT
+├── theme             TEXT
+├── image             TEXT
+├── short_desc        TEXT
+├── features          TEXT              -- JSON array dạng string, ví dụ: ["Đặc điểm 1","Đặc điểm 2"]
+├── is_active         INTEGER NOT NULL DEFAULT 1   -- bật/tắt hiển thị công khai
+└── created_at        DATETIME DEFAULT CURRENT_TIMESTAMP
+
+admin_users
+├── id               INTEGER PK AUTOINCREMENT
+├── username         TEXT UNIQUE NOT NULL
+├── password_hash    TEXT NOT NULL        -- format "saltHex:hashHex" (PBKDF2-SHA256, 100k vòng)
+├── full_name        TEXT
+├── role             TEXT NOT NULL        -- 'admin' | 'staff'
+├── is_active        INTEGER NOT NULL DEFAULT 1
+└── created_at       DATETIME DEFAULT CURRENT_TIMESTAMP
+
+sessions
+├── id            TEXT PK              -- session token (random)
+├── user_id       INTEGER NOT NULL → FK admin_users.id
+├── expires_at    DATETIME NOT NULL
+└── created_at    DATETIME DEFAULT CURRENT_TIMESTAMP
+
 orders
 ├── id               INTEGER PK AUTOINCREMENT
 ├── order_code       TEXT UNIQUE NOT NULL      -- mã đơn: HLA-YYYYMMDD-HHMMSS-RRR
@@ -87,7 +150,8 @@ orders
 ├── total_quantity   INTEGER NOT NULL DEFAULT 0
 ├── total_amount     INTEGER NOT NULL DEFAULT 0
 ├── source           TEXT DEFAULT 'website'
-├── status           TEXT NOT NULL DEFAULT 'new'
+├── payment_method   TEXT NOT NULL DEFAULT 'cod'   -- 'cod' | 'bank_transfer'
+├── status           TEXT NOT NULL DEFAULT 'moi'   -- moi | dang_xu_ly | dang_giao | da_giao | huy
 └── created_at       DATETIME DEFAULT CURRENT_TIMESTAMP
 
 order_items
@@ -109,33 +173,33 @@ contact_messages
 └── created_at       DATETIME DEFAULT CURRENT_TIMESTAMP
 ```
 
-Index: `orders(created_at)`, `orders(phone)`, `order_items(order_id)`.
+Migration files: [`migrations/0001_initial_schema.sql`](./migrations/0001_initial_schema.sql) (orders/order_items/contact_messages), [`migrations/0002_ecommerce_upgrade.sql`](./migrations/0002_ecommerce_upgrade.sql) (categories/products/admin_users/sessions + `payment_method` column), [`migrations/0003_seed_categories_products_admin.sql`](./migrations/0003_seed_categories_products_admin.sql) (dữ liệu mẫu: 3 danh mục, 6 sản phẩm, 1 tài khoản admin)
 
-Migration file: [`migrations/0001_initial_schema.sql`](./migrations/0001_initial_schema.sql)
-
-**Luồng dữ liệu (data flow) khi đặt hàng:**
+**Luồng dữ liệu khi khách đặt hàng:**
 
 ```
 [Browser] Thêm sản phẩm vào giỏ (localStorage: hla_cart)
     │
     ▼
-[Browser] Mở modal đặt hàng → điền thông tin → submit form (#checkoutForm)
-    │  (app.js: check honeypot → check rate limit → validate phone/email)
-    ▼
-POST /api/order   { order, items }
+[Browser] Mở modal đặt hàng → chọn phương thức thanh toán (COD / Chuyển khoản) → submit
     │
     ▼
-[Hono route order.ts] validate server-side
+POST /api/order   { order: {..., payment_method}, items }
     │
     ▼
-INSERT INTO orders ...          (1 dòng)
-INSERT INTO order_items ...     (nhiều dòng, qua db.batch())
+INSERT INTO orders (status='moi', payment_method=...) + INSERT INTO order_items
     │
     ▼
-Response { success: true, order_id }
+[Browser] redirect → /thanks?order_id=...&payment_method=...
+    │  (nếu bank_transfer → hiện box thông tin chuyển khoản SHB)
+```
+
+**Luồng xử lý đơn hàng nội bộ:**
+```
+[Admin/Staff] Đăng nhập → /admin/don-hang → xem đơn "Mới"
     │
     ▼
-[Browser] redirect → /thanks?order_id=...
+Cập nhật trạng thái: mới → đang xử lý → đang giao → đã giao (hoặc huỷ)
 ```
 
 ## 5. Công nghệ sử dụng
@@ -143,12 +207,12 @@ Response { success: true, order_id }
 | Thành phần | Công nghệ |
 |---|---|
 | Backend framework | [Hono](https://hono.dev) (TypeScript), chạy trên Cloudflare Workers |
-| Server-side rendering | `hono/jsx` — JSX render thẳng ra HTML, không cần React runtime |
+| Server-side rendering | `hono/jsx` — JSX render thẳng ra HTML |
 | Database | Cloudflare D1 (SQLite phân tán edge) |
-| CSS | TailwindCSS (CDN) + CSS tùy chỉnh (`public/static/styles.css`) |
+| Xác thực | Custom PBKDF2-SHA256 (Web Crypto API) + session lưu trong D1 — **không dùng provider xác thực ngoài** |
+| CSS | TailwindCSS (CDN) + CSS tùy chỉnh (`public/static/styles.css`, `public/static/admin.css`) |
 | Icon | Font Awesome 6.4.0 (CDN) |
-| Font | Google Fonts — Inter, Playfair Display |
-| Client JS | Vanilla JavaScript, không dùng framework (`public/static/app.js`) |
+| Client JS | Vanilla JavaScript (`public/static/app.js`) |
 | Build tool | Vite + `@hono/vite-build/cloudflare-pages` |
 | Dev server (sandbox) | `wrangler pages dev` quản lý qua PM2 |
 | Deploy | Wrangler CLI → Cloudflare Pages |
@@ -158,44 +222,67 @@ Response { success: true, order_id }
 ```
 webapp/
 ├── migrations/
-│   └── 0001_initial_schema.sql       # Schema D1: orders, order_items, contact_messages
-├── public/
-│   └── static/
-│       ├── app.js                    # Cart, modal, form submit, rate-limit, mobile menu
-│       ├── styles.css                # CSS toàn site (gradient theme, modal, timeline...)
-│       └── images/                   # 21 hình ảnh gốc (đã tối ưu dung lượng)
+│   ├── 0001_initial_schema.sql             # orders, order_items, contact_messages
+│   ├── 0002_ecommerce_upgrade.sql          # categories, products, admin_users, sessions + payment_method
+│   └── 0003_seed_categories_products_admin.sql  # dữ liệu mẫu
+├── public/static/
+│   ├── app.js                    # Cart, modal, form submit, payment method, rate-limit, mobile menu
+│   ├── styles.css                # CSS site công khai
+│   ├── admin.css                 # CSS trang quản trị
+│   └── images/
 ├── src/
-│   ├── index.tsx                     # Entry point Hono — khai báo toàn bộ route
+│   ├── index.tsx                 # Entry point Hono — khai báo toàn bộ route, attachUser middleware
+│   ├── middleware/
+│   │   └── auth.ts               # attachUser, requireAuth, requireAdmin
+│   ├── lib/
+│   │   ├── auth.ts               # hashPassword, verifyPassword, session CRUD, cookie helpers
+│   │   ├── db-products.ts        # Data access: categories/products (CRUD)
+│   │   └── db-orders.ts          # Data access: orders/order_items, dashboard aggregates, order status
 │   ├── components/
-│   │   ├── Layout.tsx                # Layout/Header/Footer chung + hằng số site (SĐT, email...)
-│   │   ├── OrderModals.tsx           # Modal giỏ hàng + form đặt hàng (dùng ở /products)
-│   │   └── ProductDetailParts.tsx    # QuickOrderButton, PriceBlock... (dùng ở trang chi tiết SP)
-│   ├── data/
-│   │   └── products.ts               # Nguồn dữ liệu sản phẩm duy nhất (6 sản phẩm, SKU, giá...)
+│   │   ├── Layout.tsx            # Layout/Header/Footer công khai + hằng số (SĐT, ngân hàng...)
+│   │   ├── AdminLayout.tsx       # Layout trang quản trị (sidebar + topbar, lọc theo role)
+│   │   ├── OrderModals.tsx       # Modal giỏ hàng + form đặt hàng
+│   │   ├── PaymentMethodFields.tsx  # Component chọn phương thức thanh toán (dùng chung)
+│   │   └── ProductDetailParts.tsx   # QuickOrderButton, PriceBlock...
 │   ├── pages/
-│   │   ├── Home.tsx / About.tsx / Products.tsx / Contact.tsx
-│   │   ├── Video.tsx / Privacy.tsx / Thanks.tsx
-│   │   └── products/                 # 6 trang chi tiết sản phẩm
+│   │   ├── Home.tsx / About.tsx / Products.tsx / Contact.tsx / Video.tsx / Privacy.tsx / Thanks.tsx
+│   │   ├── products/             # 6 trang chi tiết sản phẩm (prop-based, lấy data từ D1)
+│   │   └── admin/
+│   │       ├── Login.tsx / Dashboard.tsx / Orders.tsx
+│   │       └── ProductsAdmin.tsx / ProductForm.tsx
 │   └── routes/
-│       ├── order.ts                  # POST/GET /api/order
-│       └── contact.ts                # POST /api/contact
-├── ecosystem.config.cjs              # PM2 config cho local dev (wrangler pages dev + D1 local)
-├── wrangler.jsonc                    # Cấu hình Cloudflare Pages + D1 binding
+│       ├── order.ts               # POST/GET /api/order
+│       ├── contact.ts             # POST /api/contact
+│       ├── auth.tsx               # /dang-nhap, /dang-xuat
+│       └── admin.tsx              # /admin/* (dashboard, đơn hàng, sản phẩm)
+├── ecosystem.config.cjs
+├── wrangler.jsonc
 ├── vite.config.ts
 ├── package.json
-├── DEPLOY.md                         # Hướng dẫn tạo D1 & deploy production
-└── CHANGELOG.md                      # Lịch sử thay đổi theo phiên bản
+├── DEPLOY.md
+└── CHANGELOG.md
 ```
 
-## 7. Hướng dẫn sử dụng (người dùng cuối)
+## 7. Hướng dẫn sử dụng
 
-1. Vào trang chủ → chọn **"Sản phẩm"** để xem danh mục, hoặc bấm thẳng vào 1 sản phẩm để xem chi tiết
-2. **Từ trang danh sách**: chọn số lượng → bấm **"Thêm vào giỏ"** (icon giỏ hàng nổi ở góc màn hình sẽ hiện số lượng)
-3. **Từ trang chi tiết sản phẩm**: có thể bấm **"Đặt hàng nhanh"** để đặt riêng sản phẩm đó, không cần qua giỏ hàng
-4. Bấm vào icon giỏ hàng để xem lại, sửa số lượng hoặc xoá sản phẩm, sau đó bấm **"Tiến hành đặt hàng"**
-5. Điền **Họ tên, Số điện thoại, Địa chỉ** (Email và Ghi chú không bắt buộc) → **Xác nhận đặt hàng**
-6. Hệ thống tạo mã đơn hàng và chuyển sang trang cảm ơn — đơn đã được lưu vào hệ thống, đội ngũ HLA FreshFarm sẽ liên hệ xác nhận
-7. Mục **"Liên hệ"** dùng để gửi câu hỏi/góp ý trực tiếp
+### Khách hàng (không cần tài khoản)
+1. Vào trang chủ → chọn **"Sản phẩm"** hoặc bấm thẳng vào 1 sản phẩm
+2. Chọn số lượng → **"Thêm vào giỏ"**, hoặc **"Đặt hàng nhanh"** trên trang chi tiết sản phẩm
+3. Điền thông tin: Họ tên, SĐT, Địa chỉ (Email/Ghi chú không bắt buộc)
+4. **Chọn phương thức thanh toán**: COD hoặc Chuyển khoản ngân hàng
+5. Xác nhận đặt hàng → nhận mã đơn hàng trên trang cảm ơn (nếu chọn chuyển khoản, trang sẽ hiện thông tin ngân hàng để khách chuyển tiền)
+
+### Admin / Nhân viên
+1. Vào `/dang-nhap`, đăng nhập bằng tài khoản được cấp
+2. **Admin**: xem dashboard đầy đủ (kèm doanh thu), vào **"Đơn hàng"** để cập nhật trạng thái, vào **"Sản phẩm"** để thêm/sửa/xoá/ẩn-hiện sản phẩm
+3. **Nhân viên**: xem dashboard (không có doanh thu), chỉ có quyền vào **"Đơn hàng"** để xem & cập nhật trạng thái — không thấy mục "Sản phẩm"
+4. Bấm **"Đăng xuất"** ở góc trên khi xong việc
+
+**Tài khoản Admin khởi tạo** (từ migration `0003`):
+- Username: `admin`
+- Password: `MLNaxFFtc7km` *(nên đổi ngay sau lần đăng nhập đầu tiên — hiện chưa có UI đổi mật khẩu, cần cập nhật trực tiếp qua `wrangler d1 execute` nếu muốn đổi trước khi có UI)*
+
+> ⚠️ **Tài khoản nhân viên**: hiện chưa có UI để Admin tự tạo tài khoản nhân viên trong trang quản trị. Cần tạo thủ công qua `wrangler d1 execute` (xem mục 9) hoặc bổ sung tính năng "Quản lý nhân viên" ở bản sau.
 
 ## 8. Chạy dự án ở local (dành cho dev)
 
@@ -219,22 +306,45 @@ pm2 logs --nostream
 
 > Chi tiết đầy đủ về tạo D1 production và deploy lên Cloudflare Pages: xem [`DEPLOY.md`](./DEPLOY.md)
 
-## 9. Những phần chưa hoàn thiện / gợi ý phát triển tiếp
+## 9. Tạo tài khoản nhân viên mới (tạm thời, chưa có UI)
+
+```bash
+cd /home/user/webapp
+
+# 1. Tạo password hash bằng Node.js (thay 'MatKhauMoi123' bằng mật khẩu thật)
+node -e "
+const crypto = require('crypto').webcrypto;
+(async () => {
+  const password = 'MatKhauMoi123';
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const km = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt, iterations: 100000, hash: 'SHA-256' }, km, 256);
+  console.log(Buffer.from(salt).toString('hex') + ':' + Buffer.from(bits).toString('hex'));
+})();
+"
+
+# 2. Insert vào D1 (local hoặc production, thêm --local nếu là local)
+npx wrangler d1 execute hlafreshfarm-production --local --command="INSERT INTO admin_users (username, password_hash, full_name, role, is_active) VALUES ('tenđangnhap', 'HASH_VUA_TAO', 'Họ Tên Nhân Viên', 'staff', 1);"
+```
+
+## 10. Những phần chưa hoàn thiện / gợi ý phát triển tiếp
 
 - ❌ **Chưa deploy production** — đang chờ chọn phương án triển khai Cloudflare (BYOK hoặc Genspark-hosted), xem [`DEPLOY.md`](./DEPLOY.md)
-- ⚠️ `GET /api/order` hiện **chưa có xác thực** — cần thêm cơ chế đăng nhập/API key trước khi public, tránh lộ thông tin khách hàng
-- ⚠️ Chưa có trang quản trị (admin dashboard) để xem/xử lý đơn hàng — hiện chỉ có endpoint JSON thô
+- ⚠️ Chưa có UI "Quản lý nhân viên" trong trang admin — hiện phải tạo tài khoản staff qua `wrangler d1 execute` (xem mục 9)
+- ⚠️ Chưa có trang đổi mật khẩu cho admin/staff tự phục vụ
+- ⚠️ `GET /api/order` hiện **chưa có xác thực** — nên chuyển sang dùng route `/admin/don-hang` (đã có xác thực) và deprecate endpoint JSON thô này
 - ⚠️ Chưa có gửi email/SMS xác nhận đơn hàng tự động cho khách và chủ shop (có thể tích hợp Resend/SendGrid hoặc Zalo OA qua REST API)
-- ⚠️ Chưa có thanh toán online (hiện chỉ là đặt hàng, thanh toán khi nhận hàng — COD)
-- ⚠️ Chưa có phân trang/tìm kiếm cho `GET /api/order` khi số lượng đơn hàng lớn
+- ⚠️ Chưa có thanh toán online tự động xác nhận (chuyển khoản hiện là thủ công — khách chuyển tiền, admin xác nhận bằng mắt qua sao kê)
+- ⚠️ Chưa có phân trang/tìm kiếm cho danh sách đơn hàng/sản phẩm khi số lượng lớn
 - 💡 Có thể thêm rate-limit ở tầng server (hiện chỉ có ở client) để chống spam triệt để hơn
 - 💡 Có thể thêm ảnh sản phẩm dạng WebP responsive (`srcset`) để tối ưu tốc độ tải trên di động
+- 💡 Có thể thêm log lịch sử thay đổi trạng thái đơn hàng (ai đổi, khi nào)
 
-## 10. Trạng thái triển khai
+## 11. Trạng thái triển khai
 
 | Môi trường | Trạng thái | Ghi chú |
 |---|---|---|
-| Local (sandbox) | ✅ Hoạt động | Đã build, migrate D1 local, chạy qua PM2, test toàn bộ route + API, kiểm tra console trình duyệt không lỗi |
+| Local (sandbox) | ✅ Hoạt động | Build thành công, migration 0001-0003 đã áp dụng D1 local, chạy qua PM2, đã test toàn bộ route công khai + luồng đặt hàng (COD & chuyển khoản) + đăng nhập admin/staff + phân quyền + CRUD sản phẩm + cập nhật trạng thái đơn hàng, kiểm tra console trình duyệt không lỗi |
 | Production (Cloudflare Pages) | ❌ Chưa deploy | Chờ chọn phương án deploy — xem [`DEPLOY.md`](./DEPLOY.md) |
 
-**Cập nhật lần cuối**: 2026-07-16
+**Cập nhật lần cuối**: 2026-07-17

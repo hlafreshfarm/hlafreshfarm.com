@@ -1,17 +1,22 @@
 import type { FC } from 'hono/jsx'
 import { Layout } from '../../components/Layout'
-import { getProductBySlug } from '../../data/products'
+import type { NavProduct } from '../../components/Layout'
+import type { Product } from '../../lib/db-products'
 import { QuickOrderButton, PriceBlock, ProductToastAndSpinner, QuickOrderFormModal } from '../../components/ProductDetailParts'
 
-const p = getProductBySlug('hong-treo-gio')!
+interface PageProps {
+  product: Product
+  navProducts?: NavProduct[]
+}
 
-export const HongTreoGioPage: FC = () => {
+export const HongTreoGioPage: FC<PageProps> = ({ product: p, navProducts = [] }) => {
   return (
     <Layout
       title="Hồng Treo Gió Đà Lạt - Quà Tết Cao Cấp | HLA FreshFarm"
       description="Hồng treo gió 100% từ hồng Đà Lạt chín cây. Treo khô tự nhiên 3 tuần, ngọt dịu, dẻo mềm, không đường, không chất bảo quản."
       activePath="/products/hong-treo-gio"
       ogImage={p.image}
+      navProducts={navProducts}
     >
       <section class={`relative gradient-bg text-white py-16 ${p.theme}`}>
         <div class="container mx-auto px-4 max-w-5xl grid md:grid-cols-2 gap-10 items-center">
@@ -21,7 +26,7 @@ export const HongTreoGioPage: FC = () => {
               Thức quà của vùng cao nguyên Đà Lạt. Từ những vườn hồng chín cây nơi cao nguyên lộng gió, chúng tôi chọn làm ra
               một thức quà không vội – không ép – không can thiệp. Chỉ để thiên nhiên hoàn thành nốt phần việc của mình.
             </p>
-            <QuickOrderButton sku={p.sku} name={p.name} price={p.priceSale} image={p.image} />
+            <QuickOrderButton sku={p.sku} name={p.name} price={p.price_sale} image={p.image} />
           </div>
           <img src={p.image} alt={p.name} class="rounded-2xl shadow-2xl w-full object-cover" />
         </div>
@@ -128,9 +133,9 @@ export const HongTreoGioPage: FC = () => {
         <div class="container mx-auto px-4 max-w-3xl text-center">
           <h2 class="text-3xl font-bold heading-font mb-6">Thức Quà Của Nắng, Gió Và Thời Gian</h2>
           <p class="text-gray-300 mb-6">Đặt hàng ngay hôm nay để trải nghiệm hương vị hồng treo gió thủ công, tự nhiên 100%</p>
-          <PriceBlock priceOriginal={p.priceOriginal} priceSale={p.priceSale} />
+          <PriceBlock priceOriginal={p.price_original} priceSale={p.price_sale} />
           <div class="flex justify-center mt-8">
-            <QuickOrderButton sku={p.sku} name={p.name} price={p.priceSale} image={p.image} />
+            <QuickOrderButton sku={p.sku} name={p.name} price={p.price_sale} image={p.image} />
           </div>
         </div>
       </section>

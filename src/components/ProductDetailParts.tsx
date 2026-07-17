@@ -1,5 +1,6 @@
 import type { FC } from 'hono/jsx'
-import { formatPrice } from '../data/products'
+import { formatPrice } from '../lib/db-products'
+import { PaymentMethodFields } from './PaymentMethodFields'
 
 interface QuickOrderButtonProps {
   sku: string
@@ -97,6 +98,7 @@ export const QuickOrderFormModal: FC = () => {
               <label for="orderNote">Số lượng / Ghi chú</label>
               <textarea id="orderNote" class="form-input" placeholder="Ví dụ: 2 hộp"></textarea>
             </div>
+            <PaymentMethodFields />
             <div class="form-actions">
               <button type="button" class="btn-detail" onclick="closeOrderFormModal()">Quay lại</button>
               <button type="submit" class="btn-submit">Xác Nhận Đặt Hàng</button>
