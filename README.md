@@ -38,6 +38,10 @@ Dự án bắt đầu là bản **viết lại full-stack** từ website tĩnh g
 - ✅ Quản lý đơn hàng (`/admin/don-hang`): danh sách đơn hàng, chi tiết sản phẩm trong đơn, **cập nhật trạng thái** theo luồng `mới → đang xử lý → đang giao → đã giao / đã hủy`
 - ✅ Quản lý sản phẩm (`/admin/san-pham`, chỉ admin): danh sách, thêm mới, sửa, xoá, **bật/tắt hiển thị** (ẩn khỏi site công khai nhưng không xoá dữ liệu)
 - ✅ Mỗi nhân viên có **tài khoản riêng** (bảng `admin_users`, không dùng tài khoản chung)
+- ✅ **Quản lý nhân viên** (`/admin/nhan-vien`, chỉ admin): thêm/sửa/khoá-mở/xoá tài khoản admin & nhân viên ngay trên UI (không cần chạy lệnh SQL thủ công nữa)
+  - Đổi mật khẩu cho tài khoản khác (để trống = giữ mật khẩu cũ)
+  - Khoá tài khoản (`is_active=0`) → tài khoản bị khoá không đăng nhập được, nhưng dữ liệu vẫn giữ nguyên
+  - **Bảo vệ**: không thể tự khoá/xoá/đổi vai trò tài khoản của chính mình; không thể hạ quyền hoặc khoá/xoá **Quản trị viên cuối cùng** (luôn phải còn ít nhất 1 admin đang hoạt động)
 
 ### Backend / API
 - ✅ `POST /api/order` — nhận đơn hàng, validate, ghi vào D1 (`orders` + `order_items`) kèm `payment_method`, trạng thái khởi tạo `moi`
@@ -86,6 +90,11 @@ Dự án bắt đầu là bản **viết lại full-stack** từ website tĩnh g
 | `/admin/san-pham/:id/sua` | GET/POST | **admin only** | Sửa sản phẩm |
 | `/admin/san-pham/:id/an-hien` | POST | **admin only** | Bật/tắt hiển thị sản phẩm |
 | `/admin/san-pham/:id/xoa` | POST | **admin only** | Xoá sản phẩm |
+| `/admin/nhan-vien` | GET | **admin only** | Danh sách tài khoản quản trị/nhân viên |
+| `/admin/nhan-vien/them` | GET/POST | **admin only** | Thêm tài khoản mới |
+| `/admin/nhan-vien/:id/sua` | GET/POST | **admin only** | Sửa tài khoản (họ tên, vai trò, mật khẩu, trạng thái) |
+| `/admin/nhan-vien/:id/khoa-mo` | POST | **admin only** | Khoá/mở tài khoản |
+| `/admin/nhan-vien/:id/xoa` | POST | **admin only** | Xoá tài khoản |
 
 ### API (JSON)
 
@@ -280,9 +289,9 @@ webapp/
 
 **Tài khoản Admin khởi tạo** (từ migration `0003`):
 - Username: `admin`
-- Password: `MLNaxFFtc7km` *(nên đổi ngay sau lần đăng nhập đầu tiên — hiện chưa có UI đổi mật khẩu, cần cập nhật trực tiếp qua `wrangler d1 execute` nếu muốn đổi trước khi có UI)*
+- Password: `MLNaxFFtc7km` *(nên đổi ngay sau lần đăng nhập đầu tiên qua **"Nhân viên" → sửa tài khoản `admin` → nhập mật khẩu mới**)*
 
-> ⚠️ **Tài khoản nhân viên**: hiện chưa có UI để Admin tự tạo tài khoản nhân viên trong trang quản trị. Cần tạo thủ công qua `wrangler d1 execute` (xem mục 9) hoặc bổ sung tính năng "Quản lý nhân viên" ở bản sau.
+Admin có thể vào mục **"Nhân viên"** trên sidebar quản trị (`/admin/nhan-vien`) để tự tạo tài khoản cho từng nhân viên — không cần chạy lệnh SQL thủ công. Xem chi tiết ở mục 9.
 
 ## 8. Chạy dự án ở local (dành cho dev)
 
@@ -306,7 +315,22 @@ pm2 logs --nostream
 
 > Chi tiết đầy đủ về tạo D1 production và deploy lên Cloudflare Pages: xem [`DEPLOY.md`](./DEPLOY.md)
 
-## 9. Tạo tài khoản nhân viên mới (tạm thời, chưa có UI)
+## 9. Quản lý tài khoản nhân viên (qua UI)
+
+Admin có thể tạo/sửa/khoá-mở/xoá tài khoản admin & nhân viên trực tiếp trên trang quản trị, không cần chạy lệnh SQL thủ công:
+
+1. Đăng nhập bằng tài khoản **admin**
+2. Vào mục **"Nhân viên"** trên sidebar (`/admin/nhan-vien`) — xem danh sách toàn bộ tài khoản quản trị/nhân viên
+3. Bấm **"Thêm tài khoản"** → điền Tên đăng nhập, Họ tên, Mật khẩu (tối thiểu 6 ký tự), chọn Vai trò (`admin`/`staff`) → **"Tạo tài khoản"**
+4. Để sửa: bấm **"Sửa"** trên dòng tài khoản tương ứng → có thể đổi Họ tên, Vai trò, đổi Mật khẩu (để trống = giữ mật khẩu cũ), bật/tắt Hoạt động
+5. Để khoá/mở hoặc xoá: dùng nút tương ứng trên danh sách (có xác nhận trước khi xoá)
+
+**Cơ chế bảo vệ** (áp dụng ở cả UI và server):
+- Không thể tự khoá, tự xoá, hoặc tự đổi vai trò/tự tắt hoạt động tài khoản **của chính mình** đang đăng nhập
+- Không thể hạ quyền (`admin` → `staff`), khoá, hoặc xoá **Quản trị viên cuối cùng** — hệ thống luôn đảm bảo còn ít nhất 1 admin đang hoạt động
+- Xoá tài khoản sẽ tự dọn các session liên quan trước (tránh lỗi ràng buộc khoá ngoại với bảng `sessions`)
+
+### Cách khác: tạo qua `wrangler d1 execute` (fallback khi cần script hàng loạt)
 
 ```bash
 cd /home/user/webapp
@@ -330,8 +354,7 @@ npx wrangler d1 execute hlafreshfarm-production --local --command="INSERT INTO a
 ## 10. Những phần chưa hoàn thiện / gợi ý phát triển tiếp
 
 - ❌ **Chưa deploy production** — đang chờ chọn phương án triển khai Cloudflare (BYOK hoặc Genspark-hosted), xem [`DEPLOY.md`](./DEPLOY.md)
-- ⚠️ Chưa có UI "Quản lý nhân viên" trong trang admin — hiện phải tạo tài khoản staff qua `wrangler d1 execute` (xem mục 9)
-- ⚠️ Chưa có trang đổi mật khẩu cho admin/staff tự phục vụ
+- ⚠️ Admin đã có thể đổi mật khẩu cho **tài khoản khác** qua `/admin/nhan-vien/:id/sua`, nhưng chưa có trang **"đổi mật khẩu của chính mình"** dạng tự phục vụ (không cần đi qua danh sách Nhân viên)
 - ⚠️ `GET /api/order` hiện **chưa có xác thực** — nên chuyển sang dùng route `/admin/don-hang` (đã có xác thực) và deprecate endpoint JSON thô này
 - ⚠️ Chưa có gửi email/SMS xác nhận đơn hàng tự động cho khách và chủ shop (có thể tích hợp Resend/SendGrid hoặc Zalo OA qua REST API)
 - ⚠️ Chưa có thanh toán online tự động xác nhận (chuyển khoản hiện là thủ công — khách chuyển tiền, admin xác nhận bằng mắt qua sao kê)
@@ -344,7 +367,7 @@ npx wrangler d1 execute hlafreshfarm-production --local --command="INSERT INTO a
 
 | Môi trường | Trạng thái | Ghi chú |
 |---|---|---|
-| Local (sandbox) | ✅ Hoạt động | Build thành công, migration 0001-0003 đã áp dụng D1 local, chạy qua PM2, đã test toàn bộ route công khai + luồng đặt hàng (COD & chuyển khoản) + đăng nhập admin/staff + phân quyền + CRUD sản phẩm + cập nhật trạng thái đơn hàng, kiểm tra console trình duyệt không lỗi |
+| Local (sandbox) | ✅ Hoạt động | Build thành công, migration 0001-0003 đã áp dụng D1 local, chạy qua PM2, đã test toàn bộ route công khai + luồng đặt hàng (COD & chuyển khoản) + đăng nhập admin/staff + phân quyền + CRUD sản phẩm + cập nhật trạng thái đơn hàng + **CRUD tài khoản nhân viên (tạo/sửa/khoá/xoá qua UI)**, kiểm tra console trình duyệt không lỗi |
 | Production (Cloudflare Pages) | ❌ Chưa deploy | Chờ chọn phương án deploy — xem [`DEPLOY.md`](./DEPLOY.md) |
 
-**Cập nhật lần cuối**: 2026-07-17
+**Cập nhật lần cuối**: 2026-07-18

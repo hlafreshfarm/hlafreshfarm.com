@@ -5,6 +5,8 @@ import { Dashboard } from '../pages/admin/Dashboard'
 import { OrdersPage } from '../pages/admin/Orders'
 import { ProductsAdminPage } from '../pages/admin/ProductsAdmin'
 import { ProductFormPage } from '../pages/admin/ProductForm'
+import { StaffPage } from '../pages/admin/Staff'
+import { StaffFormPage } from '../pages/admin/StaffForm'
 import {
   listOrders,
   getOrderItems,
@@ -25,6 +27,16 @@ import {
   toggleProductActive,
   deleteProduct
 } from '../lib/db-products'
+import {
+  listStaffUsers,
+  getStaffUserById,
+  getStaffUserByUsername,
+  countActiveAdmins,
+  createStaffUser,
+  updateStaffUser,
+  toggleStaffActive,
+  deleteStaffUser
+} from '../lib/db-staff'
 
 export const adminRoutes = new Hono<{ Bindings: Bindings; Variables: Variables }>()
 
@@ -163,6 +175,155 @@ adminRoutes.post('/san-pham/:id/xoa', requireAdmin, async (c) => {
   await deleteProduct(db, id)
   return c.redirect('/admin/san-pham')
 })
+
+// ==================== Nhân viên (admin only) ====================
+adminRoutes.get('/nhan-vien', requireAdmin, async (c) => {
+  const db = c.env.DB
+  const user = c.get('user')!
+  const staffList = await listStaffUsers(db)
+  return c.html(<StaffPage user={user} staffList={staffList} />)
+})
+
+adminRoutes.get('/nhan-vien/them', requireAdmin, async (c) => {
+  const user = c.get('user')!
+  return c.html(<StaffFormPage user={user} />)
+})
+
+adminRoutes.post('/nhan-vien/them', requireAdmin, async (c) => {
+  const db = c.env.DB
+  const user = c.get('user')!
+  const body = await c.req.parseBody()
+
+  try {
+    const input = await parseStaffCreateForm(db, body)
+    await createStaffUser(db, input)
+    return c.redirect('/admin/nhan-vien')
+  } catch (err: any) {
+    return c.html(<StaffFormPage user={user} error={err?.message || 'Có lỗi xảy ra khi tạo tài khoản.'} />)
+  }
+})
+
+adminRoutes.get('/nhan-vien/:id/sua', requireAdmin, async (c) => {
+  const db = c.env.DB
+  const user = c.get('user')!
+  const id = Number(c.req.param('id'))
+  const staffUser = await getStaffUserById(db, id)
+  if (!staffUser) return c.text('Không tìm thấy tài khoản', 404)
+  return c.html(<StaffFormPage user={user} staffUser={staffUser} />)
+})
+
+adminRoutes.post('/nhan-vien/:id/sua', requireAdmin, async (c) => {
+  const db = c.env.DB
+  const user = c.get('user')!
+  const id = Number(c.req.param('id'))
+  const body = await c.req.parseBody()
+  const staffUser = await getStaffUserById(db, id)
+  if (!staffUser) return c.text('Không tìm thấy tài khoản', 404)
+
+  try {
+    const input = parseStaffUpdateForm(body)
+    const isSelf = id === user.id
+
+    // Không cho tự đổi vai trò hoặc tự khoá tài khoản của chính mình
+    const finalRole = isSelf ? staffUser.role : input.role
+    const finalIsActive = isSelf ? true : input.is_active
+
+    // Nếu đây là admin cuối cùng đang active, không cho hạ role hoặc khoá tài khoản
+    if (staffUser.role === 'admin' && (finalRole !== 'admin' || finalIsActive === false)) {
+      const activeAdmins = await countActiveAdmins(db)
+      if (activeAdmins <= 1) {
+        throw new Error('Không thể hạ quyền hoặc khoá tài khoản Quản trị viên cuối cùng.')
+      }
+    }
+
+    await updateStaffUser(db, id, { ...input, role: finalRole, is_active: finalIsActive })
+    return c.redirect('/admin/nhan-vien')
+  } catch (err: any) {
+    return c.html(
+      <StaffFormPage user={user} staffUser={staffUser} error={err?.message || 'Có lỗi xảy ra khi lưu tài khoản.'} />
+    )
+  }
+})
+
+adminRoutes.post('/nhan-vien/:id/khoa-mo', requireAdmin, async (c) => {
+  const db = c.env.DB
+  const user = c.get('user')!
+  const id = Number(c.req.param('id'))
+  if (id === user.id) return c.text('Không thể tự khoá tài khoản của mình', 400)
+
+  const staffUser = await getStaffUserById(db, id)
+  if (!staffUser) return c.text('Không tìm thấy tài khoản', 404)
+
+  const nextActive = !staffUser.is_active
+  if (staffUser.role === 'admin' && !nextActive) {
+    const activeAdmins = await countActiveAdmins(db)
+    if (activeAdmins <= 1) {
+      return c.text('Không thể khoá tài khoản Quản trị viên cuối cùng.', 400)
+    }
+  }
+
+  await toggleStaffActive(db, id, nextActive)
+  return c.redirect('/admin/nhan-vien')
+})
+
+adminRoutes.post('/nhan-vien/:id/xoa', requireAdmin, async (c) => {
+  const db = c.env.DB
+  const user = c.get('user')!
+  const id = Number(c.req.param('id'))
+  if (id === user.id) return c.text('Không thể tự xoá tài khoản của mình', 400)
+
+  const staffUser = await getStaffUserById(db, id)
+  if (!staffUser) return c.text('Không tìm thấy tài khoản', 404)
+
+  if (staffUser.role === 'admin') {
+    const activeAdmins = await countActiveAdmins(db)
+    if (activeAdmins <= 1 && staffUser.is_active) {
+      return c.text('Không thể xoá tài khoản Quản trị viên cuối cùng.', 400)
+    }
+  }
+
+  await deleteStaffUser(db, id)
+  return c.redirect('/admin/nhan-vien')
+})
+
+async function parseStaffCreateForm(db: D1Database, body: Record<string, any>) {
+  const username = String(body.username || '').trim()
+  const password = String(body.password || '')
+  const fullName = String(body.full_name || '').trim()
+  const role = String(body.role || 'staff') === 'admin' ? 'admin' : 'staff'
+  const isActive = body.is_active === undefined ? true : body.is_active === 'on' || body.is_active === 'true'
+
+  if (!username) throw new Error('Vui lòng nhập tên đăng nhập')
+  if (!/^[a-zA-Z0-9_.]+$/.test(username)) throw new Error('Tên đăng nhập chỉ được chứa chữ, số, gạch dưới, dấu chấm')
+  if (!password || password.length < 6) throw new Error('Mật khẩu phải có ít nhất 6 ký tự')
+
+  const existing = await getStaffUserByUsername(db, username)
+  if (existing) throw new Error('Tên đăng nhập đã tồn tại, vui lòng chọn tên khác')
+
+  return {
+    username,
+    password,
+    full_name: fullName || undefined,
+    role: role as 'admin' | 'staff',
+    is_active: isActive
+  }
+}
+
+function parseStaffUpdateForm(body: Record<string, any>) {
+  const password = String(body.password || '')
+  const fullName = String(body.full_name || '').trim()
+  const role = String(body.role || 'staff') === 'admin' ? 'admin' : 'staff'
+  const isActive = body.is_active === 'on' || body.is_active === 'true'
+
+  if (password && password.length < 6) throw new Error('Mật khẩu mới phải có ít nhất 6 ký tự')
+
+  return {
+    full_name: fullName || undefined,
+    role: role as 'admin' | 'staff',
+    is_active: isActive,
+    password: password || undefined
+  }
+}
 
 function parseProductForm(body: Record<string, any>) {
   const name = String(body.name || '').trim()

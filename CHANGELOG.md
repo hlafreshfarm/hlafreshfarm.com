@@ -9,10 +9,43 @@ Tất cả các thay đổi đáng chú ý của dự án **HLA FreshFarm** đư
 ## [Chưa phát hành]
 
 ### Dự kiến
-- UI "Quản lý nhân viên" trong trang admin (hiện phải tạo tài khoản staff qua `wrangler d1 execute`)
-- Trang đổi mật khẩu tự phục vụ cho admin/staff
+- Trang đổi mật khẩu tự phục vụ cho admin/staff (đổi mật khẩu của chính mình mà không cần đi qua danh sách "Nhân viên")
 - Gửi email/thông báo tự động khi có đơn hàng mới
 - Deploy chính thức lên Cloudflare Pages production
+
+---
+
+## [2.1.0] — 2026-07-18
+
+### Thêm mới (Added)
+- **UI "Quản lý nhân viên" trong trang admin** (`/admin/nhan-vien`, chỉ admin) — thay thế hoàn toàn cách tạo tài khoản staff thủ công qua `wrangler d1 execute`:
+  - Danh sách tài khoản admin/nhân viên (tên đăng nhập, họ tên, vai trò, trạng thái, ngày tạo)
+  - Thêm tài khoản mới (`/admin/nhan-vien/them`) — chọn vai trò `admin`/`staff`, đặt mật khẩu ban đầu
+  - Sửa tài khoản (`/admin/nhan-vien/:id/sua`) — đổi họ tên, vai trò, đổi mật khẩu (để trống = giữ mật khẩu cũ), bật/tắt hoạt động
+  - Khoá/mở tài khoản (`/admin/nhan-vien/:id/khoa-mo`) — tài khoản bị khoá (`is_active=0`) không đăng nhập được, dữ liệu vẫn giữ nguyên
+  - Xoá tài khoản (`/admin/nhan-vien/:id/xoa`) — tự dọn các session liên quan trước khi xoá (tránh lỗi `FOREIGN KEY constraint failed` với bảng `sessions`)
+  - **Bảo vệ tự bảo toàn (self-protection)**: không thể tự khoá/xoá/hạ quyền/tắt hoạt động tài khoản của chính mình đang đăng nhập (chặn ở cả UI — input/nút bị `disabled` kèm tooltip — và server — route trả 400)
+  - **Bảo vệ Quản trị viên cuối cùng (last-admin protection)**: `countActiveAdmins()` chặn hạ quyền, khoá, hoặc xoá tài khoản `admin` nếu đó là admin đang hoạt động cuối cùng trong hệ thống
+  - Nav item mới **"Nhân viên"** trên sidebar `AdminLayout.tsx`, chỉ hiện với role `admin`
+- **Data access layer mới**: `src/lib/db-staff.ts` — `listStaffUsers`, `getStaffUserById`, `getStaffUserByUsername`, `countActiveAdmins`, `createStaffUser`, `updateStaffUser`, `toggleStaffActive`, `deleteStaffUser`
+- **Component mới**: `src/pages/admin/Staff.tsx` (danh sách), `src/pages/admin/StaffForm.tsx` (form thêm/sửa)
+- Xử lý gotcha HTML: dùng `<input type="hidden">` song song khi `<select>`/checkbox bị `disabled` (trường hợp tự sửa tài khoản của mình) để đảm bảo giá trị vẫn được submit đúng trong form POST
+
+### Không có thay đổi schema
+- Không cần migration mới — tính năng dùng lại nguyên bảng `admin_users`/`sessions` đã có từ `0002_ecommerce_upgrade.sql`
+
+### Đã kiểm tra (Verified)
+- `npm run build` — thành công, `dist/_worker.js` 175.67 kB (gzip 44.11 kB)
+- Tạo tài khoản staff mới qua UI → xác nhận đúng dữ liệu trong D1, đăng nhập được bằng tài khoản mới
+- Vai trò `staff` bị chặn **403** khi truy cập `/admin/nhan-vien` (middleware `requireAdmin`)
+- Trùng tên đăng nhập → trả lỗi "Tên đăng nhập đã tồn tại", không tạo dòng mới trong D1
+- Sửa tài khoản (đổi họ tên, giữ mật khẩu cũ) → D1 xác nhận cập nhật đúng field, `password_hash` không đổi
+- Khoá tài khoản → `is_active=0`; tài khoản bị khoá đăng nhập → **401 Unauthorized**
+- Tự khoá tài khoản của chính mình → **400** "Không thể tự khoá tài khoản của mình"
+- Tự xoá tài khoản của chính mình → **400** "Không thể tự xoá tài khoản của mình"
+- Tạo tài khoản admin thứ 2 để kiểm tra kịch bản bảo vệ Quản trị viên cuối cùng — tạo thành công qua UI
+- Xoá tài khoản test (staff + admin thứ 2) — **không có lỗi FOREIGN KEY**, xác nhận thứ tự xoá `sessions` trước `admin_users` hoạt động đúng
+- Sau khi dọn dữ liệu test: D1 chỉ còn đúng 1 tài khoản `admin` (id=1) và các session hợp lệ của tài khoản này
 
 ---
 

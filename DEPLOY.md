@@ -104,7 +104,7 @@ npx wrangler d1 execute hlafreshfarm-production --command="SELECT username, role
 npx wrangler d1 execute hlafreshfarm-production --command="SELECT name, slug FROM categories"
 ```
 
-> ⚠️ **Quan trọng — đổi mật khẩu admin sau khi deploy production**: Tài khoản `admin` seed sẵn dùng mật khẩu mặc định (xem README mục 7). Sau khi deploy, đăng nhập ngay và đổi mật khẩu (hiện chưa có UI đổi mật khẩu — có thể tạo hash mới theo hướng dẫn ở README mục 9 và `UPDATE` trực tiếp qua `wrangler d1 execute`).
+> ⚠️ **Quan trọng — đổi mật khẩu admin sau khi deploy production**: Tài khoản `admin` seed sẵn dùng mật khẩu mặc định (xem README mục 7). Sau khi deploy, đăng nhập ngay và đổi mật khẩu qua mục **"Nhân viên"** trên sidebar quản trị (`/admin/nhan-vien` → sửa tài khoản `admin` → nhập mật khẩu mới). Xem chi tiết ở README mục 9 (cũng có hướng dẫn cách khác qua `wrangler d1 execute` nếu cần).
 
 ---
 

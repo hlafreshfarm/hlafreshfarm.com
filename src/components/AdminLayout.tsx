@@ -11,7 +11,8 @@ interface AdminLayoutProps {
 const NAV_ITEMS = [
   { href: '/admin', icon: 'fa-gauge-high', label: 'Tổng quan', roles: ['admin', 'staff'] },
   { href: '/admin/don-hang', icon: 'fa-receipt', label: 'Đơn hàng', roles: ['admin', 'staff'] },
-  { href: '/admin/san-pham', icon: 'fa-box-open', label: 'Sản phẩm', roles: ['admin'] }
+  { href: '/admin/san-pham', icon: 'fa-box-open', label: 'Sản phẩm', roles: ['admin'] },
+  { href: '/admin/nhan-vien', icon: 'fa-users', label: 'Nhân viên', roles: ['admin'] }
 ]
 
 export const AdminLayout: FC<AdminLayoutProps> = ({ title, activePath, user, children }) => {
