@@ -108,6 +108,8 @@ npx wrangler d1 execute hlafreshfarm-production --command="SELECT name, slug FRO
 > ⚠️ **Quan trọng — đổi mật khẩu admin sau khi deploy production**: Tài khoản `admin` seed sẵn dùng mật khẩu mặc định (xem README mục 7). Sau khi deploy, đăng nhập ngay và đổi mật khẩu qua mục **"Nhân viên"** trên sidebar quản trị (`/admin/nhan-vien` → sửa tài khoản `admin` → nhập mật khẩu mới). Xem chi tiết ở README mục 9 (cũng có hướng dẫn cách khác qua `wrangler d1 execute` nếu cần).
 
 > ⚠️ **Quan trọng — cấu hình Resend API Key sau khi deploy production**: Migration `0004` chỉ seed sẵn `notification_email = 'hlafreshfarm@gmail.com'`, **không seed Resend API Key** (tránh lưu secret trong file migration commit lên git). Sau khi deploy, đăng nhập admin → vào mục **"Cài đặt"** (`/admin/cai-dat`) → nhập Resend API Key thật → bấm **"Gửi email test"** để xác nhận hoạt động. Nếu không cấu hình, website vẫn nhận đơn hàng bình thường — chỉ không gửi được email thông báo (lỗi này không chặn luồng đặt hàng của khách, chỉ log lại ở server).
+>
+> ℹ️ **Domain gửi email**: Email (cả thông báo cho chủ shop và email xác nhận cho khách) được gửi từ địa chỉ `donhang@hlafreshfarm.com` (hằng số `FROM_ADDRESS` trong `src/lib/notify.ts`). Domain `hlafreshfarm.com` đã được xác minh trên Resend (DNS records: SPF/DKIM đã thêm qua Resend dashboard) — không cần thêm cấu hình gì trong Cloudflare/wrangler cho việc này. Nếu sau này đổi sang domain khác, cần: (1) xác minh domain mới trên [resend.com/domains](https://resend.com/domains), (2) sửa lại hằng số `FROM_ADDRESS` trong `src/lib/notify.ts` và deploy lại.
 
 ---
 

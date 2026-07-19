@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
 import type { Bindings } from '../index'
-import { sendOrderNotificationEmail } from '../lib/notify'
+import { sendOrderNotificationEmail, sendCustomerOrderConfirmationEmail } from '../lib/notify'
 
 interface OrderPayload {
   order: {
@@ -106,22 +106,32 @@ orderRoutes.post('/', async (c) => {
       await db.batch(itemStatements)
     }
 
-    // Gửi email thông báo đơn hàng mới — không chặn response nếu gửi lỗi (chỉ log lại)
-    const notifyResult = await sendOrderNotificationEmail(db, {
-      orderCode,
-      customerName: order.customer_name.trim(),
-      phone: order.phone.trim(),
-      email: order.email?.trim() || null,
-      address: order.address.trim(),
-      note: order.note?.trim() || null,
-      paymentMethod,
-      totalAmount,
-      totalQuantity,
-      items
-    })
-    if (!notifyResult.sent) {
-      console.warn('Gửi email thông báo đơn hàng thất bại:', notifyResult.error)
-    }
+        // Gửi email thông báo đơn hàng mới cho shop — không chặn response nếu gửi lỗi (chỉ log lại)
+        const emailData = {
+          orderCode,
+          customerName: order.customer_name.trim(),
+          phone: order.phone.trim(),
+          email: order.email?.trim() || null,
+          address: order.address.trim(),
+          note: order.note?.trim() || null,
+          paymentMethod,
+          totalAmount,
+          totalQuantity,
+          items
+        }
+
+        const notifyResult = await sendOrderNotificationEmail(db, emailData)
+        if (!notifyResult.sent) {
+          console.warn('Gửi email thông báo đơn hàng thất bại:', notifyResult.error)
+        }
+
+        // Gửi email xác nhận cho khách hàng nếu khách có điền email lúc đặt hàng — không chặn response nếu lỗi
+        if (emailData.email) {
+          const customerNotifyResult = await sendCustomerOrderConfirmationEmail(db, emailData)
+          if (!customerNotifyResult.sent) {
+            console.warn('Gửi email xác nhận cho khách thất bại:', customerNotifyResult.error)
+          }
+        }
 
     return c.json({ success: true, order_id: orderCode })
   } catch (err) {

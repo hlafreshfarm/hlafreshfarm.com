@@ -10,8 +10,26 @@ Tất cả các thay đổi đáng chú ý của dự án **HLA FreshFarm** đư
 
 ### Dự kiến
 - Trang đổi mật khẩu tự phục vụ cho admin/staff (đổi mật khẩu của chính mình mà không cần đi qua danh sách "Nhân viên")
-- Gửi email xác nhận đơn hàng tự động cho khách hàng (hiện chỉ có thông báo cho chủ shop)
 - Deploy chính thức lên Cloudflare Pages production
+
+---
+
+## [2.3.0] — 2026-07-19
+
+### Thêm mới (Added)
+- **Email xác nhận đơn hàng tự động gửi cho khách hàng**: nếu khách có điền email lúc đặt hàng, hệ thống tự động gửi thêm 1 email xác nhận riêng cho khách (mã đơn hàng, danh sách sản phẩm, tổng tiền, thông tin người nhận) — kèm **thông tin chuyển khoản ngân hàng SHB** nếu khách chọn thanh toán chuyển khoản (giống nội dung trên trang "Đặt hàng thành công"). Nếu khách không điền email, bước này được bỏ qua, không ảnh hưởng luồng đặt hàng
+  - Hàm mới `sendCustomerOrderConfirmationEmail()` trong `src/lib/notify.ts`, gọi song song với `sendOrderNotificationEmail()` (gửi cho chủ shop) trong `src/routes/order.ts` — cả hai đều **không chặn response** nếu gửi lỗi (chỉ log lại)
+
+### Thay đổi (Changed)
+- **Đổi địa chỉ gửi email** từ `onboarding@resend.dev` (domain test của Resend) sang **`donhang@hlafreshfarm.com`**, sau khi domain `hlafreshfarm.com` đã được xác minh trên Resend — email trông chuyên nghiệp hơn và có thể gửi tới bất kỳ địa chỉ nhận nào (trước đây domain test của Resend chỉ gửi được về đúng email của tài khoản Resend)
+  - Thêm hằng số `FROM_ADDRESS` trong `src/lib/notify.ts`, dùng chung cho cả email thông báo chủ shop và email xác nhận khách hàng
+
+### Đã kiểm tra (Verified)
+- Build TypeScript/Vite thành công, không lỗi
+- Đặt đơn hàng test có điền email (chuyển khoản) → xác nhận qua log server không có cảnh báo lỗi gửi email (cả 2 email — chủ shop + khách hàng — đều gửi thành công qua Resend)
+- Đặt đơn hàng test **không** điền email (COD) → xác nhận chỉ gửi email cho chủ shop, email khách hàng được bỏ qua đúng như thiết kế, không có lỗi
+- Gọi trực tiếp Resend API với `from: donhang@hlafreshfarm.com` gửi tới `hlafreshfarm@gmail.com` → nhận được `id` thành công, xác nhận domain đã hoạt động đúng
+- Đã xoá dữ liệu đơn hàng test khỏi D1 sau khi kiểm tra
 
 ---
 
