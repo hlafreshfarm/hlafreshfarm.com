@@ -42,9 +42,13 @@ Dự án bắt đầu là bản **viết lại full-stack** từ website tĩnh g
   - Đổi mật khẩu cho tài khoản khác (để trống = giữ mật khẩu cũ)
   - Khoá tài khoản (`is_active=0`) → tài khoản bị khoá không đăng nhập được, nhưng dữ liệu vẫn giữ nguyên
   - **Bảo vệ**: không thể tự khoá/xoá/đổi vai trò tài khoản của chính mình; không thể hạ quyền hoặc khoá/xoá **Quản trị viên cuối cùng** (luôn phải còn ít nhất 1 admin đang hoạt động)
+- ✅ **Cài đặt thông báo email** (`/admin/cai-dat`, chỉ admin): kết nối gửi email tự động tới `hlafreshfarm@gmail.com` mỗi khi có đơn hàng mới, qua dịch vụ [Resend](https://resend.com)
+  - Nhập/đổi **Resend API Key** và **email nhận thông báo** trực tiếp trên UI, lưu vào D1 (bảng `settings`) — không cần deploy lại hoặc đổi Cloudflare secret
+  - Nút **"Gửi email test"** để kiểm tra cấu hình hoạt động đúng trước khi dùng thật
+  - API Key được che một phần khi hiển thị lại (chỉ hiện vài ký tự đầu/cuối)
 
 ### Backend / API
-- ✅ `POST /api/order` — nhận đơn hàng, validate, ghi vào D1 (`orders` + `order_items`) kèm `payment_method`, trạng thái khởi tạo `moi`
+- ✅ `POST /api/order` — nhận đơn hàng, validate, ghi vào D1 (`orders` + `order_items`) kèm `payment_method`, trạng thái khởi tạo `moi`, **tự động gửi email thông báo** đơn hàng mới (không chặn response nếu gửi email lỗi)
 - ✅ `POST /api/contact` — nhận tin nhắn liên hệ, ghi vào `contact_messages`
 - ✅ Toàn bộ route quản trị (`/admin/*`) được bảo vệ bằng middleware `requireAuth`/`requireAdmin`
 
@@ -95,6 +99,8 @@ Dự án bắt đầu là bản **viết lại full-stack** từ website tĩnh g
 | `/admin/nhan-vien/:id/sua` | GET/POST | **admin only** | Sửa tài khoản (họ tên, vai trò, mật khẩu, trạng thái) |
 | `/admin/nhan-vien/:id/khoa-mo` | POST | **admin only** | Khoá/mở tài khoản |
 | `/admin/nhan-vien/:id/xoa` | POST | **admin only** | Xoá tài khoản |
+| `/admin/cai-dat` | GET/POST | **admin only** | Xem/cập nhật cấu hình email thông báo (Resend API Key, email nhận) |
+| `/admin/cai-dat/gui-test` | POST | **admin only** | Gửi 1 email test để kiểm tra cấu hình |
 
 ### API (JSON)
 
@@ -180,9 +186,14 @@ contact_messages
 ├── subject          TEXT
 ├── message          TEXT NOT NULL
 └── created_at       DATETIME DEFAULT CURRENT_TIMESTAMP
+
+settings                                  -- key-value, cấu hình thông báo email (quản lý qua UI /admin/cai-dat)
+├── key              TEXT PK              -- 'notification_email' | 'resend_api_key'
+├── value            TEXT
+└── updated_at       DATETIME DEFAULT CURRENT_TIMESTAMP
 ```
 
-Migration files: [`migrations/0001_initial_schema.sql`](./migrations/0001_initial_schema.sql) (orders/order_items/contact_messages), [`migrations/0002_ecommerce_upgrade.sql`](./migrations/0002_ecommerce_upgrade.sql) (categories/products/admin_users/sessions + `payment_method` column), [`migrations/0003_seed_categories_products_admin.sql`](./migrations/0003_seed_categories_products_admin.sql) (dữ liệu mẫu: 3 danh mục, 6 sản phẩm, 1 tài khoản admin)
+Migration files: [`migrations/0001_initial_schema.sql`](./migrations/0001_initial_schema.sql) (orders/order_items/contact_messages), [`migrations/0002_ecommerce_upgrade.sql`](./migrations/0002_ecommerce_upgrade.sql) (categories/products/admin_users/sessions + `payment_method` column), [`migrations/0003_seed_categories_products_admin.sql`](./migrations/0003_seed_categories_products_admin.sql) (dữ liệu mẫu: 3 danh mục, 6 sản phẩm, 1 tài khoản admin), [`migrations/0004_settings.sql`](./migrations/0004_settings.sql) (bảng `settings` + giá trị mặc định `notification_email='hlafreshfarm@gmail.com'`)
 
 **Luồng dữ liệu khi khách đặt hàng:**
 
@@ -197,6 +208,10 @@ POST /api/order   { order: {..., payment_method}, items }
     │
     ▼
 INSERT INTO orders (status='moi', payment_method=...) + INSERT INTO order_items
+    │
+    ▼
+Gửi email thông báo đơn hàng mới tới hlafreshfarm@gmail.com qua Resend API
+(đọc API Key + email nhận từ D1 bảng `settings`; lỗi gửi email KHÔNG chặn response)
     │
     ▼
 [Browser] redirect → /thanks?order_id=...&payment_method=...
@@ -233,7 +248,8 @@ webapp/
 ├── migrations/
 │   ├── 0001_initial_schema.sql             # orders, order_items, contact_messages
 │   ├── 0002_ecommerce_upgrade.sql          # categories, products, admin_users, sessions + payment_method
-│   └── 0003_seed_categories_products_admin.sql  # dữ liệu mẫu
+│   ├── 0003_seed_categories_products_admin.sql  # dữ liệu mẫu
+│   └── 0004_settings.sql                   # settings (key-value) + notification_email mặc định
 ├── public/static/
 │   ├── app.js                    # Cart, modal, form submit, payment method, rate-limit, mobile menu
 │   ├── styles.css                # CSS site công khai
@@ -246,7 +262,10 @@ webapp/
 │   ├── lib/
 │   │   ├── auth.ts               # hashPassword, verifyPassword, session CRUD, cookie helpers
 │   │   ├── db-products.ts        # Data access: categories/products (CRUD)
-│   │   └── db-orders.ts          # Data access: orders/order_items, dashboard aggregates, order status
+│   │   ├── db-orders.ts          # Data access: orders/order_items, dashboard aggregates, order status
+│   │   ├── db-staff.ts           # Data access: admin_users (CRUD tài khoản admin/nhân viên)
+│   │   ├── db-settings.ts        # Data access: settings (notification_email, resend_api_key)
+│   │   └── notify.ts             # Gửi email thông báo đơn hàng mới qua Resend API
 │   ├── components/
 │   │   ├── Layout.tsx            # Layout/Header/Footer công khai + hằng số (SĐT, ngân hàng...)
 │   │   ├── AdminLayout.tsx       # Layout trang quản trị (sidebar + topbar, lọc theo role)
@@ -258,12 +277,14 @@ webapp/
 │   │   ├── products/             # 6 trang chi tiết sản phẩm (prop-based, lấy data từ D1)
 │   │   └── admin/
 │   │       ├── Login.tsx / Dashboard.tsx / Orders.tsx
-│   │       └── ProductsAdmin.tsx / ProductForm.tsx
+│   │       ├── ProductsAdmin.tsx / ProductForm.tsx
+│   │       ├── Staff.tsx / StaffForm.tsx      # Quản lý tài khoản admin/nhân viên
+│   │       └── Settings.tsx                   # Cài đặt thông báo email (Resend)
 │   └── routes/
-│       ├── order.ts               # POST/GET /api/order
+│       ├── order.ts               # POST/GET /api/order (gửi email thông báo sau khi lưu đơn)
 │       ├── contact.ts             # POST /api/contact
 │       ├── auth.tsx               # /dang-nhap, /dang-xuat
-│       └── admin.tsx              # /admin/* (dashboard, đơn hàng, sản phẩm)
+│       └── admin.tsx              # /admin/* (dashboard, đơn hàng, sản phẩm, nhân viên, cài đặt)
 ├── ecosystem.config.cjs
 ├── wrangler.jsonc
 ├── vite.config.ts
@@ -283,7 +304,7 @@ webapp/
 
 ### Admin / Nhân viên
 1. Vào `/dang-nhap`, đăng nhập bằng tài khoản được cấp
-2. **Admin**: xem dashboard đầy đủ (kèm doanh thu), vào **"Đơn hàng"** để cập nhật trạng thái, vào **"Sản phẩm"** để thêm/sửa/xoá/ẩn-hiện sản phẩm
+2. **Admin**: xem dashboard đầy đủ (kèm doanh thu), vào **"Đơn hàng"** để cập nhật trạng thái, vào **"Sản phẩm"** để thêm/sửa/xoá/ẩn-hiện sản phẩm, vào **"Cài đặt"** để cấu hình email nhận thông báo đơn hàng mới
 3. **Nhân viên**: xem dashboard (không có doanh thu), chỉ có quyền vào **"Đơn hàng"** để xem & cập nhật trạng thái — không thấy mục "Sản phẩm"
 4. Bấm **"Đăng xuất"** ở góc trên khi xong việc
 
@@ -292,6 +313,8 @@ webapp/
 - Password: `MLNaxFFtc7km` *(nên đổi ngay sau lần đăng nhập đầu tiên qua **"Nhân viên" → sửa tài khoản `admin` → nhập mật khẩu mới**)*
 
 Admin có thể vào mục **"Nhân viên"** trên sidebar quản trị (`/admin/nhan-vien`) để tự tạo tài khoản cho từng nhân viên — không cần chạy lệnh SQL thủ công. Xem chi tiết ở mục 9.
+
+**Nhận thông báo email khi có đơn hàng mới**: Admin vào mục **"Cài đặt"** trên sidebar quản trị (`/admin/cai-dat`) để nhập **Resend API Key** (lấy tại [resend.com/api-keys](https://resend.com/api-keys)) và **email nhận thông báo** (mặc định `hlafreshfarm@gmail.com`). Sau khi lưu, mọi đơn hàng mới từ website sẽ tự động gửi email chi tiết đơn hàng đến địa chỉ này. Admin có thể bấm **"Gửi email test"** để kiểm tra cấu hình trước. Có thể đổi API Key hoặc email nhận bất kỳ lúc nào mà không cần deploy lại.
 
 ## 8. Chạy dự án ở local (dành cho dev)
 
@@ -356,7 +379,7 @@ npx wrangler d1 execute hlafreshfarm-production --local --command="INSERT INTO a
 - ❌ **Chưa deploy production** — đang chờ chọn phương án triển khai Cloudflare (BYOK hoặc Genspark-hosted), xem [`DEPLOY.md`](./DEPLOY.md)
 - ⚠️ Admin đã có thể đổi mật khẩu cho **tài khoản khác** qua `/admin/nhan-vien/:id/sua`, nhưng chưa có trang **"đổi mật khẩu của chính mình"** dạng tự phục vụ (không cần đi qua danh sách Nhân viên)
 - ⚠️ `GET /api/order` hiện **chưa có xác thực** — nên chuyển sang dùng route `/admin/don-hang` (đã có xác thực) và deprecate endpoint JSON thô này
-- ⚠️ Chưa có gửi email/SMS xác nhận đơn hàng tự động cho khách và chủ shop (có thể tích hợp Resend/SendGrid hoặc Zalo OA qua REST API)
+- ✅ Đã có gửi email thông báo đơn hàng mới tới `hlafreshfarm@gmail.com` qua Resend (`/admin/cai-dat`) — chưa có gửi email/SMS xác nhận **cho khách** (chỉ mới thông báo cho chủ shop), và chưa tích hợp Zalo OA
 - ⚠️ Chưa có thanh toán online tự động xác nhận (chuyển khoản hiện là thủ công — khách chuyển tiền, admin xác nhận bằng mắt qua sao kê)
 - ⚠️ Chưa có phân trang/tìm kiếm cho danh sách đơn hàng/sản phẩm khi số lượng lớn
 - 💡 Có thể thêm rate-limit ở tầng server (hiện chỉ có ở client) để chống spam triệt để hơn
@@ -367,7 +390,7 @@ npx wrangler d1 execute hlafreshfarm-production --local --command="INSERT INTO a
 
 | Môi trường | Trạng thái | Ghi chú |
 |---|---|---|
-| Local (sandbox) | ✅ Hoạt động | Build thành công, migration 0001-0003 đã áp dụng D1 local, chạy qua PM2, đã test toàn bộ route công khai + luồng đặt hàng (COD & chuyển khoản) + đăng nhập admin/staff + phân quyền + CRUD sản phẩm + cập nhật trạng thái đơn hàng + **CRUD tài khoản nhân viên (tạo/sửa/khoá/xoá qua UI)**, kiểm tra console trình duyệt không lỗi |
+| Local (sandbox) | ✅ Hoạt động | Build thành công, migration 0001-0004 đã áp dụng D1 local, chạy qua PM2, đã test toàn bộ route công khai + luồng đặt hàng (COD & chuyển khoản) + đăng nhập admin/staff + phân quyền + CRUD sản phẩm + cập nhật trạng thái đơn hàng + CRUD tài khoản nhân viên + **gửi email thông báo đơn hàng mới qua Resend (đã test gửi thật thành công tới hlafreshfarm@gmail.com)**, kiểm tra console trình duyệt không lỗi |
 | Production (Cloudflare Pages) | ❌ Chưa deploy | Chờ chọn phương án deploy — xem [`DEPLOY.md`](./DEPLOY.md) |
 
-**Cập nhật lần cuối**: 2026-07-18
+**Cập nhật lần cuối**: 2026-07-19

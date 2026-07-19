@@ -80,10 +80,11 @@ database_id = "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
 
 ## Bước 2. Áp dụng Migration lên D1 Production
 
-Có 3 file migration cần áp dụng theo thứ tự:
+Có 4 file migration cần áp dụng theo thứ tự:
 - `migrations/0001_initial_schema.sql` — tạo `orders`, `order_items`, `contact_messages`
 - `migrations/0002_ecommerce_upgrade.sql` — tạo `categories`, `products`, `admin_users`, `sessions` + thêm cột `payment_method` vào `orders`
 - `migrations/0003_seed_categories_products_admin.sql` — seed dữ liệu mẫu: 3 danh mục, 6 sản phẩm, **1 tài khoản admin** (username `admin`, mật khẩu xem trong README mục 7 — **đổi ngay sau khi deploy**)
+- `migrations/0004_settings.sql` — tạo bảng `settings` (key-value), seed `notification_email = 'hlafreshfarm@gmail.com'` (Resend API Key để trống — **phải nhập qua UI `/admin/cai-dat` sau khi deploy**, xem lưu ý cuối bước này)
 
 ```bash
 cd /home/user/webapp
@@ -105,6 +106,8 @@ npx wrangler d1 execute hlafreshfarm-production --command="SELECT name, slug FRO
 ```
 
 > ⚠️ **Quan trọng — đổi mật khẩu admin sau khi deploy production**: Tài khoản `admin` seed sẵn dùng mật khẩu mặc định (xem README mục 7). Sau khi deploy, đăng nhập ngay và đổi mật khẩu qua mục **"Nhân viên"** trên sidebar quản trị (`/admin/nhan-vien` → sửa tài khoản `admin` → nhập mật khẩu mới). Xem chi tiết ở README mục 9 (cũng có hướng dẫn cách khác qua `wrangler d1 execute` nếu cần).
+
+> ⚠️ **Quan trọng — cấu hình Resend API Key sau khi deploy production**: Migration `0004` chỉ seed sẵn `notification_email = 'hlafreshfarm@gmail.com'`, **không seed Resend API Key** (tránh lưu secret trong file migration commit lên git). Sau khi deploy, đăng nhập admin → vào mục **"Cài đặt"** (`/admin/cai-dat`) → nhập Resend API Key thật → bấm **"Gửi email test"** để xác nhận hoạt động. Nếu không cấu hình, website vẫn nhận đơn hàng bình thường — chỉ không gửi được email thông báo (lỗi này không chặn luồng đặt hàng của khách, chỉ log lại ở server).
 
 ---
 

@@ -10,8 +10,31 @@ Tất cả các thay đổi đáng chú ý của dự án **HLA FreshFarm** đư
 
 ### Dự kiến
 - Trang đổi mật khẩu tự phục vụ cho admin/staff (đổi mật khẩu của chính mình mà không cần đi qua danh sách "Nhân viên")
-- Gửi email/thông báo tự động khi có đơn hàng mới
+- Gửi email xác nhận đơn hàng tự động cho khách hàng (hiện chỉ có thông báo cho chủ shop)
 - Deploy chính thức lên Cloudflare Pages production
+
+---
+
+## [2.2.0] — 2026-07-19
+
+### Thêm mới (Added)
+- **Kết nối Gmail `hlafreshfarm@gmail.com` để nhận thông báo tự động khi có đơn hàng mới**, qua dịch vụ email API [Resend](https://resend.com) (Cloudflare Workers không hỗ trợ SMTP/kết nối trực tiếp tới Gmail nên dùng REST API trung gian):
+  - **UI "Cài đặt" mới** (`/admin/cai-dat`, chỉ admin) — nhập/đổi **Resend API Key** và **email nhận thông báo** trực tiếp trên trang quản trị, lưu vào D1 (bảng `settings`), không cần deploy lại hay cấu hình Cloudflare secret khi cần đổi key
+  - Nút **"Gửi email test"** để xác nhận cấu hình hoạt động đúng trước khi dùng thật
+  - API Key được che một phần khi hiển thị lại (chỉ hiện vài ký tự đầu/cuối)
+  - `POST /api/order` sau khi lưu đơn hàng thành công vào D1 sẽ **tự động gọi Resend API gửi email** chi tiết đơn hàng (khách hàng, SĐT, địa chỉ, sản phẩm, tổng tiền, phương thức thanh toán) đến email đã cấu hình — **lỗi gửi email không làm hỏng luồng đặt hàng của khách** (chỉ log lại, response vẫn trả `success: true`)
+- **Bảng D1 mới**: `settings` (key-value) — migration `migrations/0004_settings.sql`, seed giá trị mặc định `notification_email = 'hlafreshfarm@gmail.com'`
+- **File mới**: `src/lib/db-settings.ts` (data access: `getSettings`, `getSetting`, `setSetting` — upsert), `src/lib/notify.ts` (`sendOrderNotificationEmail` — build HTML email + gọi Resend API), `src/pages/admin/Settings.tsx` (UI cài đặt)
+- Nav item mới **"Cài đặt"** trên sidebar `AdminLayout.tsx`, chỉ hiện với role `admin`
+
+### Đã kiểm tra (Verified)
+- `npm run build` — thành công, `dist/_worker.js` 184.86 kB (gzip 46.57 kB)
+- Migration `0004_settings.sql` áp dụng thành công lên D1 local
+- Lưu cài đặt qua `/admin/cai-dat` với Resend API Key thật → xác nhận đúng dữ liệu trong D1 (bảng `settings`)
+- Nút "Gửi email test" → gọi Resend API thành công, nhận phản hồi `{"id": "..."}` từ Resend
+- Đặt 1 đơn hàng thật qua `POST /api/order` (`payment_method=bank_transfer`) → đơn lưu đúng vào D1, log server không có warning gửi email thất bại (xác nhận email tự động đã được gửi)
+- Vai trò `staff` bị chặn **403** khi truy cập `/admin/cai-dat` (middleware `requireAdmin`)
+- Đã dọn toàn bộ dữ liệu test (đơn hàng test, tài khoản staff test) sau khi kiểm tra, chỉ giữ lại cấu hình Resend API Key + email nhận thông báo hợp lệ trong D1
 
 ---
 

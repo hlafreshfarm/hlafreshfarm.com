@@ -7,6 +7,7 @@ import { ProductsAdminPage } from '../pages/admin/ProductsAdmin'
 import { ProductFormPage } from '../pages/admin/ProductForm'
 import { StaffPage } from '../pages/admin/Staff'
 import { StaffFormPage } from '../pages/admin/StaffForm'
+import { SettingsPage } from '../pages/admin/Settings'
 import {
   listOrders,
   getOrderItems,
@@ -37,6 +38,8 @@ import {
   toggleStaffActive,
   deleteStaffUser
 } from '../lib/db-staff'
+import { getSettings, setSetting } from '../lib/db-settings'
+import { sendOrderNotificationEmail } from '../lib/notify'
 
 export const adminRoutes = new Hono<{ Bindings: Bindings; Variables: Variables }>()
 
@@ -284,6 +287,59 @@ adminRoutes.post('/nhan-vien/:id/xoa', requireAdmin, async (c) => {
 
   await deleteStaffUser(db, id)
   return c.redirect('/admin/nhan-vien')
+})
+
+// ==================== Cài đặt thông báo email (chỉ admin) ====================
+adminRoutes.get('/cai-dat', requireAdmin, async (c) => {
+  const db = c.env.DB
+  const user = c.get('user')!
+  const settings = await getSettings(db)
+  return c.html(<SettingsPage user={user} settings={settings} />)
+})
+
+adminRoutes.post('/cai-dat', requireAdmin, async (c) => {
+  const db = c.env.DB
+  const user = c.get('user')!
+  const body = await c.req.parseBody()
+
+  const notificationEmail = String(body.notification_email || '').trim()
+  const newApiKey = String(body.resend_api_key || '').trim()
+
+  if (!notificationEmail) {
+    const settings = await getSettings(db)
+    return c.html(<SettingsPage user={user} settings={settings} error="Vui lòng nhập email nhận thông báo" />)
+  }
+
+  await setSetting(db, 'notification_email', notificationEmail)
+  if (newApiKey) {
+    await setSetting(db, 'resend_api_key', newApiKey)
+  }
+
+  const settings = await getSettings(db)
+  return c.html(<SettingsPage user={user} settings={settings} success="Đã lưu cài đặt thông báo thành công." />)
+})
+
+adminRoutes.post('/cai-dat/gui-test', requireAdmin, async (c) => {
+  const db = c.env.DB
+  const user = c.get('user')!
+  const settings = await getSettings(db)
+
+  const testResult = await sendOrderNotificationEmail(db, {
+    orderCode: 'HLA-TEST-' + Date.now(),
+    customerName: 'Khách hàng thử nghiệm',
+    phone: '0900000000',
+    email: null,
+    address: '123 Đường Test, Quảng Bình',
+    note: 'Đây là email test từ trang Cài đặt — không phải đơn hàng thật.',
+    paymentMethod: 'cod',
+    totalAmount: 150000,
+    totalQuantity: 2,
+    items: [
+      { product_name: 'Nhang Vetiver (sản phẩm mẫu)', price: 75000, quantity: 2, subtotal: 150000 }
+    ]
+  })
+
+  return c.html(<SettingsPage user={user} settings={settings} testResult={testResult} />)
 })
 
 async function parseStaffCreateForm(db: D1Database, body: Record<string, any>) {

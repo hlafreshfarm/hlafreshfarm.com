@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 import type { Bindings } from '../index'
+import { sendOrderNotificationEmail } from '../lib/notify'
 
 interface OrderPayload {
   order: {
@@ -103,6 +104,23 @@ orderRoutes.post('/', async (c) => {
 
     if (itemStatements.length > 0) {
       await db.batch(itemStatements)
+    }
+
+    // Gửi email thông báo đơn hàng mới — không chặn response nếu gửi lỗi (chỉ log lại)
+    const notifyResult = await sendOrderNotificationEmail(db, {
+      orderCode,
+      customerName: order.customer_name.trim(),
+      phone: order.phone.trim(),
+      email: order.email?.trim() || null,
+      address: order.address.trim(),
+      note: order.note?.trim() || null,
+      paymentMethod,
+      totalAmount,
+      totalQuantity,
+      items
+    })
+    if (!notifyResult.sent) {
+      console.warn('Gửi email thông báo đơn hàng thất bại:', notifyResult.error)
     }
 
     return c.json({ success: true, order_id: orderCode })
