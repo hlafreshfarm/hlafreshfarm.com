@@ -222,6 +222,45 @@ body { margin: 0; font-family: 'Inter', system-ui, -apple-system, sans-serif; ba
 
 .pm-badge { display: inline-block; padding: 0.2rem 0.55rem; border-radius: 0.4rem; font-size: 0.72rem; font-weight: 600; background: #f3f4f6; color: #4b5563; }
 
+/* ==================== Khách hàng: filter bar + segment pills + hồ sơ ==================== */
+.admin-filter-bar {
+  display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;
+  padding: 1rem 1.4rem; border-bottom: 1px solid var(--border-soft); background: var(--bg-app);
+}
+.admin-filter-search {
+  display: flex; align-items: center; gap: 0.5rem; background: var(--card-white);
+  border: 1px solid var(--border-soft); border-radius: 0.6rem; padding: 0.5rem 0.85rem;
+  flex: 1; min-width: 200px; max-width: 340px; color: var(--text-muted);
+}
+.admin-filter-search i { font-size: 0.82rem; }
+.admin-filter-search input { border: none; outline: none; background: none; width: 100%; font-size: 0.85rem; color: var(--text-main); }
+.admin-filter-select {
+  padding: 0.5rem 0.75rem; border: 1px solid var(--border-soft); border-radius: 0.6rem;
+  font-size: 0.85rem; font-weight: 600; color: var(--text-main); background: var(--card-white);
+}
+.admin-filter-clear { font-size: 0.8rem; font-weight: 700; color: var(--danger-red); text-decoration: none; }
+.admin-filter-clear:hover { text-decoration: underline; }
+
+.segment-pill { display: inline-block; padding: 0.22rem 0.6rem; border-radius: 999px; font-size: 0.68rem; font-weight: 700; white-space: nowrap; }
+.segment-pill.seg-vip { background: #fef3c7; color: #92400e; }
+.segment-pill.seg-loyal { background: #dcfce7; color: #15803d; }
+.segment-pill.seg-new { background: #dbeafe; color: #1d4ed8; }
+.segment-pill.seg-inactive { background: #f3f4f6; color: #6b7280; }
+
+.customer-profile-card {
+  background: var(--card-white); border-radius: 1rem; border: 1px solid var(--border-soft);
+  box-shadow: 0 1px 2px rgba(0,0,0,0.04); padding: 1.5rem; display: flex; align-items: center; gap: 1.25rem; flex-wrap: wrap;
+}
+.customer-profile-avatar {
+  width: 3.75rem; height: 3.75rem; border-radius: 50%; flex-shrink: 0;
+  background: linear-gradient(135deg, var(--brand-green) 0%, var(--brand-green-dark) 100%);
+  color: white; display: flex; align-items: center; justify-content: center; font-size: 1.6rem; font-weight: 800;
+}
+.customer-profile-main { flex: 1; min-width: 200px; }
+.customer-profile-name-row { display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap; }
+.customer-profile-name-row h2 { margin: 0; font-size: 1.3rem; font-weight: 800; color: var(--text-main); }
+.customer-profile-contact { display: flex; gap: 1.1rem; flex-wrap: wrap; margin-top: 0.4rem; font-size: 0.85rem; color: var(--text-muted); }
+
 .admin-btn {
   display: inline-flex; align-items: center; gap: 0.4rem;
   padding: 0.5rem 1rem; border-radius: 0.5rem; font-size: 0.85rem; font-weight: 600;
@@ -285,4 +324,7 @@ body { margin: 0; font-family: 'Inter', system-ui, -apple-system, sans-serif; ba
   .admin-content { padding: 1rem; }
   .admin-kpi-grid { grid-template-columns: 1fr; }
   .admin-form-grid { grid-template-columns: 1fr; }
+  .admin-filter-bar { flex-direction: column; align-items: stretch; }
+  .admin-filter-search { max-width: none; }
+  .customer-profile-card { flex-direction: column; align-items: flex-start; text-align: left; }
 }

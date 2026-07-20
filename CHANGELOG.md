@@ -14,6 +14,37 @@ Tất cả các thay đổi đáng chú ý của dự án **HLA FreshFarm** đư
 
 ---
 
+## [2.4.2] — 2026-07-20
+
+### Thêm mới (Added)
+- **Module "Khách hàng" đầy đủ trong Admin Dashboard** (`/admin/khach-hang`, Admin + Nhân viên đều xem được): quản lý và khai thác dữ liệu khách hàng chi tiết, xây dựng hoàn toàn từ dữ liệu đơn hàng thật trong D1 (hệ thống chưa có bảng `customers` riêng — dùng **số điện thoại** làm định danh duy nhất, đây cũng là định danh dùng khi khách đặt hàng dạng guest)
+  - **4 thẻ KPI**: Tổng khách hàng, Khách VIP, Khách hàng mới, Chi tiêu trung bình/khách
+  - **Phân loại khách hàng (segment) tự động** theo quy tắc rõ ràng dựa trên số liệu thật, không gán tay từng khách: `VIP` (chi tiêu ≥ 1.000.000đ hoặc ≥ 5 đơn hoàn tất), `Thân thiết` (≥ 2 đơn hoàn tất), `Mới` (1 đơn, còn hoạt động), `Không hoạt động` (đơn gần nhất cách hiện tại > 60 ngày)
+  - **Bộ lọc & tìm kiếm**: tìm theo tên/số điện thoại/email, lọc theo phân loại, sắp xếp theo mua gần đây nhất / chi tiêu cao nhất / nhiều đơn nhất / tên A-Z
+  - **Trang hồ sơ khách hàng** (`/admin/khach-hang/:phone`): thông tin liên hệ (tên, SĐT, email, địa chỉ giao hàng gần nhất), 4 KPI tóm tắt (tổng đơn, tổng chi tiêu, giá trị trung bình/đơn, ngày mua đầu tiên/gần nhất), và **toàn bộ lịch sử đơn hàng** của khách (mã đơn, tổng tiền, phương thức thanh toán, trạng thái, ngày đặt)
+  - **Xuất file CSV để khai thác dữ liệu**: xuất toàn bộ danh sách khách hàng đang lọc (`/admin/khach-hang/xuat-file`, giữ nguyên bộ lọc/sắp xếp hiện tại) hoặc xuất riêng 1 khách hàng từ trang hồ sơ (`/admin/khach-hang/:phone/xuat-file`) — file CSV có UTF-8 BOM để Excel hiển thị đúng dấu tiếng Việt, gồm đầy đủ: SĐT, tên, email, địa chỉ, phân loại, tổng số đơn, số đơn hoàn tất, số đơn hủy, tổng chi tiêu, tổng số lượng sản phẩm đã mua, giá trị trung bình/đơn, ngày mua đầu tiên, ngày mua gần nhất
+  - Thêm mục **"Khách hàng"** vào sidebar admin (`AdminLayout.tsx`), hiển thị cho cả 2 vai trò Admin và Nhân viên
+- **File mới `src/lib/db-customers.ts`**: `listCustomers()` (danh sách khách hàng suy ra từ `orders`, dùng CTE + window function `ROW_NUMBER()` để lấy thông tin liên hệ mới nhất theo từng SĐT), `getCustomerByPhone()`, `classifySegment()` (hàm phân loại segment thuần, dễ unit test), `computeCustomerStats()`, `customersToCsv()`
+- **Hàm mới trong `src/lib/db-orders.ts`**: `listOrdersByPhone()` — lấy toàn bộ đơn hàng của 1 số điện thoại, dùng cho trang hồ sơ khách hàng
+- **CSS mới trong `admin.css`**: `.admin-filter-bar`, `.admin-filter-search`, `.admin-filter-select`, `.segment-pill` (4 màu theo phân loại), `.customer-profile-card` — theo cùng phong cách "Fresh Organic Modern" đã áp dụng cho Dashboard ở v2.4.1
+
+### Nguyên tắc thiết kế
+- **Không hard-code phân loại từng khách hàng**: toàn bộ segment (VIP/Thân thiết/Mới/Không hoạt động) được tính tự động bằng công thức rõ ràng dựa trên số liệu đơn hàng thật, không gán cứng cho bất kỳ khách hàng cụ thể nào
+- **Minh bạch về hạn chế dữ liệu**: vì chưa có bảng `customers` riêng, đã ghi rõ trong README rằng khách hàng dùng SĐT làm định danh — có thể gộp nhầm nếu 2 người dùng chung SĐT, hoặc tính là khách mới nếu 1 khách đổi SĐT
+
+### Đã kiểm tra (Verified)
+- Build TypeScript/Vite thành công, không lỗi
+- `GET /admin/khach-hang` → hiển thị đúng danh sách khách hàng thật từ D1, đúng số liệu KPI, đúng phân loại segment theo dữ liệu thật (test với 3 khách hàng có sẵn trong D1 local, cả 3 đều được phân loại "Mới" đúng theo quy tắc vì mỗi khách chỉ có 1 đơn)
+- Lọc theo `segment=moi`, tìm kiếm theo tên (`q=Tuấn`) → trả về đúng số lượng kết quả khớp
+- `GET /admin/khach-hang/:phone` → hiển thị đúng hồ sơ khách hàng, đúng lịch sử đơn hàng (đã đối chiếu với dữ liệu thật trong D1), truy vấn số điện thoại không tồn tại → trả về 404 đúng như thiết kế
+- `GET /admin/khach-hang/xuat-file` và `/admin/khach-hang/:phone/xuat-file` → trả về đúng `Content-Type: text/csv`, `Content-Disposition: attachment`, nội dung CSV đúng định dạng, đúng dữ liệu, giữ nguyên bộ lọc đang áp dụng khi xuất từ trang danh sách
+- Kiểm tra qua PlaywrightConsoleCapture (route debug tạm thời, đã xoá sạch sau khi test) — trang danh sách và trang hồ sơ khách hàng đều load thành công, không có lỗi JavaScript thật (chỉ có warning Tailwind CDN và 404 favicon, không liên quan tính năng)
+- Kiểm tra các route admin khác không bị ảnh hưởng (`/admin`, `/admin/don-hang`, `/admin/san-pham`, `/admin/nhan-vien`, `/admin/cai-dat`) — tất cả vẫn trả 200, không có regressions
+- Xác nhận route `/admin/khach-hang*` được bảo vệ đúng bởi `requireAuth` (không đăng nhập → 302 redirect)
+- Đã tạo và xoá sạch route debug tạm thời dùng để kiểm tra giao diện — xác nhận trả về 302 redirect như mọi route admin khác sau khi xoá
+
+---
+
 ## [2.4.1] — 2026-07-20
 
 ### Thêm mới (Added)

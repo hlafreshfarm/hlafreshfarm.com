@@ -43,6 +43,12 @@ Dự án bắt đầu là bản **viết lại full-stack** từ website tĩnh g
   - Sidebar/Header dùng chung (`AdminLayout.tsx`) cũng được thiết kế lại: sidebar nền trắng + accent xanh lá, header có avatar + vai trò, chuông thông báo có badge số đơn mới, responsive rút gọn thành menu ẩn/hiện trên mobile
 - ✅ Quản lý đơn hàng (`/admin/don-hang`): danh sách đơn hàng, chi tiết sản phẩm trong đơn, **cập nhật trạng thái** theo luồng `mới → đang xử lý → đang giao → đã giao / đã hủy`
 - ✅ Quản lý sản phẩm (`/admin/san-pham`, chỉ admin): danh sách, thêm mới, sửa, xoá, **bật/tắt hiển thị** (ẩn khỏi site công khai nhưng không xoá dữ liệu)
+- ✅ **Module Khách hàng** (`/admin/khach-hang`, admin + staff — v2.4.2): quản lý khách hàng chi tiết, suy ra từ dữ liệu đơn hàng thật (D1), dùng **số điện thoại làm định danh** (hệ thống chưa yêu cầu đăng ký tài khoản khách hàng)
+  - **4 thẻ KPI**: Tổng khách hàng, Khách VIP, Khách hàng mới, Chi tiêu trung bình/khách — tất cả tính từ dữ liệu đơn hàng thật
+  - **Phân loại khách hàng (segment) tự động theo quy tắc rõ ràng, không hard-code từng khách**: `VIP` (chi tiêu ≥ 1.000.000đ hoặc ≥ 5 đơn hoàn tất), `Thân thiết` (≥ 2 đơn hoàn tất), `Mới` (1 đơn, còn hoạt động), `Không hoạt động` (đơn gần nhất cách > 60 ngày)
+  - **Tìm kiếm** theo tên/SĐT/email, **lọc theo phân loại**, **sắp xếp** theo mua gần đây/chi tiêu/số đơn/tên
+  - **Trang hồ sơ khách hàng** (`/admin/khach-hang/:phone`): thông tin liên hệ, KPI tổng đơn/tổng chi tiêu/giá trị TB mỗi đơn/ngày mua đầu-cuối, và **toàn bộ lịch sử đơn hàng** của khách (mã đơn, số tiền, thanh toán, trạng thái)
+  - **Xuất file CSV** để khai thác dữ liệu (mở được dấu tiếng Việt trong Excel nhờ UTF-8 BOM): xuất toàn bộ danh sách đã lọc (`/admin/khach-hang/xuat-file`) hoặc xuất riêng 1 khách hàng từ trang hồ sơ (`/admin/khach-hang/:phone/xuat-file`) — file gồm SĐT, tên, email, địa chỉ, phân loại, số đơn, số đơn hủy, tổng chi tiêu, số lượng sản phẩm đã mua, giá trị TB/đơn, ngày mua đầu/cuối
 - ✅ Mỗi nhân viên có **tài khoản riêng** (bảng `admin_users`, không dùng tài khoản chung)
 - ✅ **Quản lý nhân viên** (`/admin/nhan-vien`, chỉ admin): thêm/sửa/khoá-mở/xoá tài khoản admin & nhân viên ngay trên UI (không cần chạy lệnh SQL thủ công nữa)
   - Đổi mật khẩu cho tài khoản khác (để trống = giữ mật khẩu cũ)
@@ -107,6 +113,10 @@ Dự án bắt đầu là bản **viết lại full-stack** từ website tĩnh g
 | `/admin/san-pham/:id/sua` | GET/POST | **admin only** | Sửa sản phẩm |
 | `/admin/san-pham/:id/an-hien` | POST | **admin only** | Bật/tắt hiển thị sản phẩm |
 | `/admin/san-pham/:id/xoa` | POST | **admin only** | Xoá sản phẩm |
+| `/admin/khach-hang` | GET | admin, staff | Danh sách khách hàng (query: `q` tìm kiếm, `segment` lọc phân loại, `sort` sắp xếp) |
+| `/admin/khach-hang/xuat-file` | GET | admin, staff | Xuất CSV danh sách khách hàng đang lọc |
+| `/admin/khach-hang/:phone` | GET | admin, staff | Hồ sơ chi tiết 1 khách hàng + lịch sử đơn hàng |
+| `/admin/khach-hang/:phone/xuat-file` | GET | admin, staff | Xuất CSV riêng 1 khách hàng |
 | `/admin/nhan-vien` | GET | **admin only** | Danh sách tài khoản quản trị/nhân viên |
 | `/admin/nhan-vien/them` | GET/POST | **admin only** | Thêm tài khoản mới |
 | `/admin/nhan-vien/:id/sua` | GET/POST | **admin only** | Sửa tài khoản (họ tên, vai trò, mật khẩu, trạng thái) |
@@ -270,7 +280,8 @@ webapp/
 │   ├── 0002_ecommerce_upgrade.sql          # categories, products, admin_users, sessions + payment_method
 │   ├── 0003_seed_categories_products_admin.sql  # dữ liệu mẫu
 │   ├── 0004_settings.sql                   # settings (key-value) + notification_email mặc định
-│   └── 0005_telegram_settings.sql          # thêm 2 key telegram_bot_token, telegram_chat_id
+│   ├── 0005_telegram_settings.sql          # thêm 2 key telegram_bot_token, telegram_chat_id
+│   └── 0006_product_stock.sql              # thêm cột stock_quantity, stock_min vào products
 ├── public/static/
 │   ├── app.js                    # Cart, modal, form submit, payment method, rate-limit, mobile menu
 │   ├── styles.css                # CSS site công khai
@@ -285,6 +296,7 @@ webapp/
 │   │   ├── db-products.ts        # Data access: categories/products (CRUD)
 │   │   ├── db-orders.ts          # Data access: orders/order_items, dashboard aggregates, order status
 │   │   ├── db-staff.ts           # Data access: admin_users (CRUD tài khoản admin/nhân viên)
+│   │   ├── db-customers.ts       # Data access: khách hàng (suy ra từ orders theo SĐT), phân loại segment, xuất CSV
 │   │   ├── db-settings.ts        # Data access: settings (notification_email, resend_api_key, telegram_bot_token, telegram_chat_id)
 │   │   └── notify.ts             # Gửi email thông báo đơn hàng mới (chủ shop) + email xác nhận (khách hàng) qua Resend API + thông báo Group Telegram qua Telegram Bot API
 │   ├── components/
@@ -299,6 +311,7 @@ webapp/
 │   │   └── admin/
 │   │       ├── Login.tsx / Dashboard.tsx / Orders.tsx
 │   │       ├── ProductsAdmin.tsx / ProductForm.tsx
+│   │       ├── Customers.tsx / CustomerDetail.tsx  # Danh sách + hồ sơ khách hàng, xuất CSV
 │   │       ├── Staff.tsx / StaffForm.tsx      # Quản lý tài khoản admin/nhân viên
 │   │       └── Settings.tsx                   # Cài đặt thông báo đơn hàng (Resend email + Telegram Group)
 │   └── routes/
@@ -411,14 +424,16 @@ npx wrangler d1 execute hlafreshfarm-production --local --command="INSERT INTO a
 - 💡 Có thể thêm ảnh sản phẩm dạng WebP responsive (`srcset`) để tối ưu tốc độ tải trên di động
 - 💡 Có thể thêm log lịch sử thay đổi trạng thái đơn hàng (ai đổi, khi nào)
 - ✅ Dashboard/Tổng quan đã được thiết kế lại chuyên nghiệp hơn (v2.4.1) theo mockup tham khảo — **các trang quản trị khác (Đơn hàng, Sản phẩm, Nhân viên, Cài đặt) vẫn dùng giao diện cũ**, chưa được đồng bộ theo phong cách mới; nên làm tiếp ở phiên bản sau để toàn bộ admin panel nhất quán
-- 💡 Widget "Khách hàng mới" hiện định danh khách theo **số điện thoại** (chưa có bảng khách hàng riêng) — nếu sau này có tài khoản khách hàng thật, nên chuyển sang đếm theo `customer_id`
+- ✅ **Module Khách hàng đầy đủ đã hoàn thành (v2.4.2)**: danh sách + phân loại (VIP/Thân thiết/Mới/Không hoạt động) + tìm kiếm/lọc/sắp xếp + hồ sơ chi tiết (lịch sử đơn hàng) + xuất CSV — xem mục 2 và 3
+  - ⚠️ **Hạn chế cần biết**: vì chưa có bảng `customers` riêng, khách hàng (ở cả module này và widget "Khách hàng mới" trên Dashboard) được suy ra từ **số điện thoại** trong `orders` — nếu 2 người dùng chung SĐT (hiếm) sẽ bị gộp làm 1 khách hàng; nếu khách đổi SĐT sẽ bị tính là khách mới; nếu sau này có tài khoản khách hàng thật nên chuyển sang đếm theo `customer_id`
+  - 💡 Có thể mở rộng sau: cho khách tự tạo tài khoản (email/password) để có bảng `customers` chính thức, thêm ghi chú nội bộ (tag/note) cho từng khách, gửi email marketing/khuyến mại theo phân loại VIP
 - 💡 Tồn kho (`stock_quantity`) hiện chỉnh thủ công qua form Sửa sản phẩm, **chưa tự trừ kho khi có đơn hàng mới** — cần bổ sung logic trừ kho tự động nếu muốn theo dõi tồn kho chính xác theo thời gian thực
 
 ## 11. Trạng thái triển khai
 
 | Môi trường | Trạng thái | Ghi chú |
 |---|---|---|
-| Local (sandbox) | ✅ Hoạt động | Build thành công, migration 0001-0006 đã áp dụng D1 local, chạy qua PM2, đã test toàn bộ route công khai + luồng đặt hàng (COD & chuyển khoản) + đăng nhập admin/staff + phân quyền + CRUD sản phẩm (kèm tồn kho) + cập nhật trạng thái đơn hàng + CRUD tài khoản nhân viên + **gửi email thông báo đơn hàng mới (chủ shop) và email xác nhận đơn hàng (khách hàng) qua Resend, từ domain đã xác minh `donhang@hlafreshfarm.com` (đã test gửi thật thành công)** + **thông báo Group Telegram** (form lưu/gửi test đã kiểm tra luồng xử lý đúng, chờ admin nhập Bot Token/Chat ID thật để kích hoạt) + **Dashboard/Tổng quan thiết kế lại (v2.4.1)** với dữ liệu thật từ D1 (KPI, biểu đồ doanh thu 7 ngày, đơn hàng mới nhất, sản phẩm bán chạy, sản phẩm sắp hết hàng — đã kiểm tra cả 2 vai trò admin/staff), kiểm tra console trình duyệt không lỗi |
+| Local (sandbox) | ✅ Hoạt động | Build thành công, migration 0001-0006 đã áp dụng D1 local, chạy qua PM2, đã test toàn bộ route công khai + luồng đặt hàng (COD & chuyển khoản) + đăng nhập admin/staff + phân quyền + CRUD sản phẩm (kèm tồn kho) + cập nhật trạng thái đơn hàng + CRUD tài khoản nhân viên + **gửi email thông báo đơn hàng mới (chủ shop) và email xác nhận đơn hàng (khách hàng) qua Resend, từ domain đã xác minh `donhang@hlafreshfarm.com` (đã test gửi thật thành công)** + **thông báo Group Telegram** (form lưu/gửi test đã kiểm tra luồng xử lý đúng, chờ admin nhập Bot Token/Chat ID thật để kích hoạt) + **Dashboard/Tổng quan thiết kế lại (v2.4.1)** với dữ liệu thật từ D1 (KPI, biểu đồ doanh thu 7 ngày, đơn hàng mới nhất, sản phẩm bán chạy, sản phẩm sắp hết hàng — đã kiểm tra cả 2 vai trò admin/staff) + **Module Khách hàng đầy đủ (v2.4.2)**: danh sách/phân loại/tìm kiếm/lọc/sắp xếp/hồ sơ chi tiết/xuất CSV đã test qua curl (danh sách, lọc theo segment, tìm kiếm, sắp xếp, chi tiết khách hàng, xuất CSV toàn bộ và từng khách) và Playwright (console trình duyệt không lỗi) |
 | Production (Cloudflare Pages) | ❌ Chưa deploy | Chờ chọn phương án deploy — xem [`DEPLOY.md`](./DEPLOY.md) |
 
 **Cập nhật lần cuối**: 2026-07-20

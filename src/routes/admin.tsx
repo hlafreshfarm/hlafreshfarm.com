@@ -8,8 +8,11 @@ import { ProductFormPage } from '../pages/admin/ProductForm'
 import { StaffPage } from '../pages/admin/Staff'
 import { StaffFormPage } from '../pages/admin/StaffForm'
 import { SettingsPage } from '../pages/admin/Settings'
+import { CustomersPage } from '../pages/admin/Customers'
+import { CustomerDetailPage } from '../pages/admin/CustomerDetail'
 import {
   listOrders,
+  listOrdersByPhone,
   getOrderItems,
   countNewOrders,
   countTodayOrders,
@@ -25,6 +28,14 @@ import {
   ORDER_STATUSES,
   type OrderStatus
 } from '../lib/db-orders'
+import {
+  listCustomers,
+  getCustomerByPhone,
+  computeCustomerStats,
+  customersToCsv,
+  CUSTOMER_SEGMENT_LABELS,
+  type CustomerSegment
+} from '../lib/db-customers'
 import {
   listAllProducts,
   listCategories,
@@ -132,6 +143,98 @@ adminRoutes.post('/don-hang/:id/trang-thai', async (c) => {
 
   await updateOrderStatus(db, id, status as OrderStatus)
   return c.redirect('/admin/don-hang')
+})
+
+// ==================== Khách hàng (admin + staff) ====================
+adminRoutes.get('/khach-hang', async (c) => {
+  const db = c.env.DB
+  const user = c.get('user')!
+  const query = String(c.req.query('q') || '').trim()
+  const segment = String(c.req.query('segment') || '').trim()
+  const sort = String(c.req.query('sort') || 'recent').trim()
+
+  let customers = await listCustomers(db)
+  const stats = computeCustomerStats(customers)
+
+  if (query) {
+    const q = query.toLowerCase()
+    customers = customers.filter(
+      (c) =>
+        c.customer_name.toLowerCase().includes(q) ||
+        c.phone.includes(q) ||
+        (c.email || '').toLowerCase().includes(q)
+    )
+  }
+  if (segment && Object.keys(CUSTOMER_SEGMENT_LABELS).includes(segment)) {
+    customers = customers.filter((c) => c.segment === (segment as CustomerSegment))
+  }
+
+  if (sort === 'spent') customers.sort((a, b) => b.total_spent - a.total_spent)
+  else if (sort === 'orders') customers.sort((a, b) => b.total_orders - a.total_orders)
+  else if (sort === 'name') customers.sort((a, b) => a.customer_name.localeCompare(b.customer_name, 'vi'))
+  // 'recent' (mặc định) đã được sắp theo last_order_at DESC từ listCustomers()
+
+  return c.html(<CustomersPage user={user} customers={customers} stats={stats} query={query} segment={segment} sort={sort} />)
+})
+
+adminRoutes.get('/khach-hang/xuat-file', async (c) => {
+  const db = c.env.DB
+  const query = String(c.req.query('q') || '').trim()
+  const segment = String(c.req.query('segment') || '').trim()
+  const sort = String(c.req.query('sort') || 'recent').trim()
+
+  let customers = await listCustomers(db)
+
+  if (query) {
+    const q = query.toLowerCase()
+    customers = customers.filter(
+      (c) =>
+        c.customer_name.toLowerCase().includes(q) ||
+        c.phone.includes(q) ||
+        (c.email || '').toLowerCase().includes(q)
+    )
+  }
+  if (segment && Object.keys(CUSTOMER_SEGMENT_LABELS).includes(segment)) {
+    customers = customers.filter((c) => c.segment === (segment as CustomerSegment))
+  }
+  if (sort === 'spent') customers.sort((a, b) => b.total_spent - a.total_spent)
+  else if (sort === 'orders') customers.sort((a, b) => b.total_orders - a.total_orders)
+  else if (sort === 'name') customers.sort((a, b) => a.customer_name.localeCompare(b.customer_name, 'vi'))
+
+  const csv = customersToCsv(customers)
+  const dateStr = new Date().toISOString().slice(0, 10)
+  return new Response(csv, {
+    headers: {
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': `attachment; filename="khach-hang-hlafreshfarm-${dateStr}.csv"`
+    }
+  })
+})
+
+adminRoutes.get('/khach-hang/:phone/xuat-file', async (c) => {
+  const db = c.env.DB
+  const phone = decodeURIComponent(c.req.param('phone'))
+  const customer = await getCustomerByPhone(db, phone)
+  if (!customer) return c.text('Không tìm thấy khách hàng', 404)
+
+  const csv = customersToCsv([customer])
+  const dateStr = new Date().toISOString().slice(0, 10)
+  return new Response(csv, {
+    headers: {
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': `attachment; filename="khach-hang-${phone}-${dateStr}.csv"`
+    }
+  })
+})
+
+adminRoutes.get('/khach-hang/:phone', async (c) => {
+  const db = c.env.DB
+  const user = c.get('user')!
+  const phone = decodeURIComponent(c.req.param('phone'))
+  const [customer, orders] = await Promise.all([getCustomerByPhone(db, phone), listOrdersByPhone(db, phone)])
+  if (!customer) return c.text('Không tìm thấy khách hàng', 404)
+
+  return c.html(<CustomerDetailPage user={user} customer={customer} orders={orders} />)
 })
 
 // ==================== Products (admin only) ====================

@@ -46,6 +46,15 @@ export async function listOrders(db: D1Database, limit = 100): Promise<OrderRow[
   return results || []
 }
 
+/** Toàn bộ đơn hàng của 1 số điện thoại (dùng cho trang hồ sơ khách hàng), mới nhất trước */
+export async function listOrdersByPhone(db: D1Database, phone: string): Promise<OrderRow[]> {
+  const { results } = await db
+    .prepare(`SELECT * FROM orders WHERE phone = ? ORDER BY created_at DESC`)
+    .bind(phone)
+    .all<OrderRow>()
+  return results || []
+}
+
 /** Lấy 1 đơn hàng theo id */
 export async function getOrderById(db: D1Database, id: number): Promise<OrderRow | null> {
   const row = await db.prepare(`SELECT * FROM orders WHERE id = ?`).bind(id).first<OrderRow>()
