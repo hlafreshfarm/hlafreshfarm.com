@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
 import type { Bindings } from '../index'
-import { sendOrderNotificationEmail, sendCustomerOrderConfirmationEmail } from '../lib/notify'
+import { sendOrderNotificationEmail, sendCustomerOrderConfirmationEmail, sendOrderTelegramNotification } from '../lib/notify'
 
 interface OrderPayload {
   order: {
@@ -131,6 +131,12 @@ orderRoutes.post('/', async (c) => {
           if (!customerNotifyResult.sent) {
             console.warn('Gửi email xác nhận cho khách thất bại:', customerNotifyResult.error)
           }
+        }
+
+        // Gửi thông báo đơn hàng mới tới Group Telegram (Admin + Nhân viên) — không chặn response nếu lỗi
+        const telegramResult = await sendOrderTelegramNotification(db, emailData)
+        if (!telegramResult.sent) {
+          console.warn('Gửi thông báo Telegram thất bại:', telegramResult.error)
         }
 
     return c.json({ success: true, order_id: orderCode })

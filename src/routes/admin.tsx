@@ -39,7 +39,7 @@ import {
   deleteStaffUser
 } from '../lib/db-staff'
 import { getSettings, setSetting } from '../lib/db-settings'
-import { sendOrderNotificationEmail } from '../lib/notify'
+import { sendOrderNotificationEmail, sendTelegramTestMessage } from '../lib/notify'
 
 export const adminRoutes = new Hono<{ Bindings: Bindings; Variables: Variables }>()
 
@@ -340,6 +340,45 @@ adminRoutes.post('/cai-dat/gui-test', requireAdmin, async (c) => {
   })
 
   return c.html(<SettingsPage user={user} settings={settings} testResult={testResult} />)
+})
+
+// ==================== Cài đặt thông báo Telegram (chỉ admin) ====================
+adminRoutes.post('/cai-dat/telegram', requireAdmin, async (c) => {
+  const db = c.env.DB
+  const user = c.get('user')!
+  const body = await c.req.parseBody()
+
+  const newBotToken = String(body.telegram_bot_token || '').trim()
+  const chatId = String(body.telegram_chat_id || '').trim()
+
+  if (!chatId) {
+    const settings = await getSettings(db)
+    return c.html(<SettingsPage user={user} settings={settings} telegramError="Vui lòng nhập Chat ID của Group Telegram" />)
+  }
+
+  await setSetting(db, 'telegram_chat_id', chatId)
+  if (newBotToken) {
+    await setSetting(db, 'telegram_bot_token', newBotToken)
+  }
+
+  const settings = await getSettings(db)
+  if (!settings.telegram_bot_token) {
+    return c.html(
+      <SettingsPage user={user} settings={settings} telegramError="Đã lưu Chat ID, nhưng chưa có Bot Token — vui lòng nhập Bot Token để có thể gửi thông báo." />
+    )
+  }
+
+  return c.html(<SettingsPage user={user} settings={settings} telegramSuccess="Đã lưu cài đặt Telegram thành công." />)
+})
+
+adminRoutes.post('/cai-dat/telegram/gui-test', requireAdmin, async (c) => {
+  const db = c.env.DB
+  const user = c.get('user')!
+  const settings = await getSettings(db)
+
+  const telegramTestResult = await sendTelegramTestMessage(settings.telegram_bot_token, settings.telegram_chat_id)
+
+  return c.html(<SettingsPage user={user} settings={settings} telegramTestResult={telegramTestResult} />)
 })
 
 async function parseStaffCreateForm(db: D1Database, body: Record<string, any>) {

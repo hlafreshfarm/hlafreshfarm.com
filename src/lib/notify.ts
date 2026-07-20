@@ -1,9 +1,11 @@
-// Gửi email thông báo đơn hàng mới qua Resend API (https://resend.com).
-// API key và email nhận thông báo được đọc từ D1 (bảng settings, quản lý qua UI /admin/cai-dat),
-// KHÔNG dùng Cloudflare secret cố định — vì admin có thể cần đổi key trực tiếp trên UI.
+// Gửi thông báo đơn hàng mới qua Resend API (email, https://resend.com) và qua Telegram Bot API
+// (https://core.telegram.org/bots/api) tới Group Telegram có Admin + Nhân viên — giúp không bị bỏ lỡ
+// đơn hàng nếu Admin chưa kiểm tra email kịp. Toàn bộ cấu hình (Resend API key, email nhận, Telegram
+// Bot Token, Telegram Chat ID) được đọc từ D1 (bảng settings, quản lý qua UI /admin/cai-dat),
+// KHÔNG dùng Cloudflare secret cố định — vì admin có thể cần đổi trực tiếp trên UI.
 //
-// Lưu ý: việc gửi email KHÔNG bao giờ được làm hỏng luồng đặt hàng của khách — mọi lỗi ở đây
-// đều bị bắt (catch) và chỉ log lại, đơn hàng vẫn được lưu và trả về thành công như thường.
+// Lưu ý: việc gửi thông báo (email hoặc Telegram) KHÔNG bao giờ được làm hỏng luồng đặt hàng của khách
+// — mọi lỗi ở đây đều bị bắt (catch) và chỉ log lại, đơn hàng vẫn được lưu và trả về thành công như thường.
 
 import { getSettings } from './db-settings'
 import { BANK_NAME, BANK_ACCOUNT_NUMBER, BANK_ACCOUNT_HOLDER, SITE_PHONE } from '../components/Layout'
@@ -176,6 +178,40 @@ function escapeHtml(str: string): string {
     .replace(/'/g, '&#39;')
 }
 
+// Telegram Bot API dùng parse_mode "HTML" chỉ cần escape 3 ký tự & < > (khác với email HTML đầy đủ)
+function escapeTelegramHtml(str: string): string {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+}
+
+function buildTelegramMessage(data: OrderNotificationData): string {
+  const paymentLabel = data.paymentMethod === 'bank_transfer' ? 'Chuyển khoản ngân hàng' : 'Thanh toán khi nhận hàng (COD)'
+
+  const itemsText = data.items
+    .map((it) => `• ${escapeTelegramHtml(it.product_name)} × ${it.quantity} = <b>${formatCurrency(it.subtotal)}</b>`)
+    .join('\n')
+
+  const bankLines =
+    data.paymentMethod === 'bank_transfer'
+      ? `\n🏦 <b>Chuyển khoản:</b> ${escapeTelegramHtml(BANK_NAME)} — STK ${escapeTelegramHtml(BANK_ACCOUNT_NUMBER)} (${escapeTelegramHtml(BANK_ACCOUNT_HOLDER)})`
+      : ''
+
+  return (
+    `🛒 <b>ĐƠN HÀNG MỚI — ${escapeTelegramHtml(data.orderCode)}</b>\n\n` +
+    `👤 <b>Khách hàng:</b> ${escapeTelegramHtml(data.customerName)}\n` +
+    `📞 <b>Điện thoại:</b> ${escapeTelegramHtml(data.phone)}\n` +
+    (data.email ? `✉️ <b>Email:</b> ${escapeTelegramHtml(data.email)}\n` : '') +
+    `📍 <b>Địa chỉ:</b> ${escapeTelegramHtml(data.address)}\n` +
+    (data.note ? `📝 <b>Ghi chú:</b> ${escapeTelegramHtml(data.note)}\n` : '') +
+    `💳 <b>Thanh toán:</b> ${paymentLabel}${bankLines}\n\n` +
+    `<b>Sản phẩm:</b>\n${itemsText}\n\n` +
+    `💰 <b>Tổng cộng (${data.totalQuantity} sản phẩm):</b> ${formatCurrency(data.totalAmount)}\n\n` +
+    `👉 Vào trang quản trị "Đơn hàng" để xử lý.`
+  )
+}
+
 /**
  * Gửi email thông báo đơn hàng mới đến địa chỉ đã cấu hình trong settings.
  * Không throw lỗi — chỉ trả về { sent: boolean, error?: string } để caller log lại nếu cần,
@@ -261,3 +297,82 @@ export async function sendOrderNotificationEmail(
          return { sent: false, error: err?.message || 'Lỗi không xác định khi gửi email xác nhận cho khách' }
        }
      }
+
+/**
+ * Gửi thông báo đơn hàng mới tới Group Telegram (có Admin + Nhân viên) qua Telegram Bot API.
+ * Dùng để Admin/Nhân viên theo dõi đơn hàng ngay lập tức, không cần chờ kiểm tra email.
+ * Cấu hình (telegram_bot_token, telegram_chat_id) đọc từ D1 settings, quản lý qua UI /admin/cai-dat.
+ * Không throw lỗi — chỉ trả về { sent: boolean, error?: string }, KHÔNG làm fail luồng đặt hàng của khách.
+ */
+export async function sendOrderTelegramNotification(
+  db: D1Database,
+  data: OrderNotificationData
+): Promise<{ sent: boolean; error?: string }> {
+  try {
+    const settings = await getSettings(db)
+    const botToken = settings.telegram_bot_token?.trim()
+    const chatId = settings.telegram_chat_id?.trim()
+
+    if (!botToken || !chatId) {
+      return { sent: false, error: 'Chưa cấu hình Telegram Bot Token hoặc Chat ID (xem /admin/cai-dat)' }
+    }
+
+    const res = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chat_id: chatId,
+        text: buildTelegramMessage(data),
+        parse_mode: 'HTML',
+        disable_web_page_preview: true
+      })
+    })
+
+    const json = await res.json<any>().catch(() => null)
+
+    if (!res.ok || !json?.ok) {
+      const errMsg = json?.description || `Telegram API lỗi (${res.status})`
+      return { sent: false, error: errMsg }
+    }
+
+    return { sent: true }
+  } catch (err: any) {
+    return { sent: false, error: err?.message || 'Lỗi không xác định khi gửi thông báo Telegram' }
+  }
+}
+
+/**
+ * Gửi 1 tin nhắn test đơn giản tới Group Telegram để admin xác nhận cấu hình đúng
+ * (dùng cho nút "Gửi Telegram test" trên trang /admin/cai-dat).
+ */
+export async function sendTelegramTestMessage(
+  botToken: string,
+  chatId: string
+): Promise<{ sent: boolean; error?: string }> {
+  try {
+    if (!botToken || !chatId) {
+      return { sent: false, error: 'Vui lòng nhập Bot Token và Chat ID' }
+    }
+
+    const res = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chat_id: chatId,
+        text: '✅ <b>Kết nối thành công!</b>\nGroup này sẽ nhận thông báo đơn hàng mới từ website HLA FreshFarm.',
+        parse_mode: 'HTML'
+      })
+    })
+
+    const json = await res.json<any>().catch(() => null)
+
+    if (!res.ok || !json?.ok) {
+      const errMsg = json?.description || `Telegram API lỗi (${res.status})`
+      return { sent: false, error: errMsg }
+    }
+
+    return { sent: true }
+  } catch (err: any) {
+    return { sent: false, error: err?.message || 'Lỗi không xác định khi gửi tin nhắn test Telegram' }
+  }
+}

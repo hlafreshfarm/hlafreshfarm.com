@@ -48,6 +48,11 @@ Dự án bắt đầu là bản **viết lại full-stack** từ website tĩnh g
   - API Key được che một phần khi hiển thị lại (chỉ hiện vài ký tự đầu/cuối)
 - ✅ **Email gửi từ domain riêng** `donhang@hlafreshfarm.com` (domain `hlafreshfarm.com` đã xác minh trên Resend) — thay cho địa chỉ test `onboarding@resend.dev` trước đây, email trông chuyên nghiệp hơn và gửi được tới mọi địa chỉ nhận
 - ✅ **Email xác nhận đơn hàng tự động gửi cho khách hàng** (nếu khách có điền email lúc đặt hàng): gồm mã đơn hàng, danh sách sản phẩm, tổng tiền, và thông tin chuyển khoản ngân hàng (nếu chọn thanh toán chuyển khoản) — gửi song song với email thông báo cho chủ shop, không chặn luồng đặt hàng nếu gửi lỗi
+- ✅ **Thông báo đơn hàng mới qua Group Telegram** (`/admin/cai-dat`, chỉ admin): mỗi đơn hàng mới tự động gửi tin nhắn chi tiết vào 1 Group Telegram có cả **Admin và Nhân viên** — giúp cả nhóm theo dõi đơn hàng ngay lập tức, tránh trường hợp Admin chưa kịp kiểm tra email
+  - Nhập/đổi **Telegram Bot Token** và **Chat ID** trực tiếp trên UI, lưu vào D1 (bảng `settings`), không cần deploy lại
+  - Có hướng dẫn từng bước lấy Bot Token (qua @BotFather) và Chat ID ngay trên trang Cài đặt
+  - Nút **"Gửi Telegram test"** để kiểm tra cấu hình hoạt động đúng trước khi dùng thật
+  - Gửi song song với email thông báo, không chặn luồng đặt hàng nếu gửi lỗi (ví dụ Bot Token sai, hoặc bot chưa được thêm vào group)
 
 ### Backend / API
 - ✅ `POST /api/order` — nhận đơn hàng, validate, ghi vào D1 (`orders` + `order_items`) kèm `payment_method`, trạng thái khởi tạo `moi`, **tự động gửi email thông báo** đơn hàng mới (không chặn response nếu gửi email lỗi)
@@ -103,6 +108,8 @@ Dự án bắt đầu là bản **viết lại full-stack** từ website tĩnh g
 | `/admin/nhan-vien/:id/xoa` | POST | **admin only** | Xoá tài khoản |
 | `/admin/cai-dat` | GET/POST | **admin only** | Xem/cập nhật cấu hình email thông báo (Resend API Key, email nhận) |
 | `/admin/cai-dat/gui-test` | POST | **admin only** | Gửi 1 email test để kiểm tra cấu hình |
+| `/admin/cai-dat/telegram` | POST | **admin only** | Cập nhật cấu hình Telegram (Bot Token, Chat ID của Group) |
+| `/admin/cai-dat/telegram/gui-test` | POST | **admin only** | Gửi 1 tin nhắn test vào Group Telegram để kiểm tra cấu hình |
 
 ### API (JSON)
 
@@ -189,13 +196,13 @@ contact_messages
 ├── message          TEXT NOT NULL
 └── created_at       DATETIME DEFAULT CURRENT_TIMESTAMP
 
-settings                                  -- key-value, cấu hình thông báo email (quản lý qua UI /admin/cai-dat)
-├── key              TEXT PK              -- 'notification_email' | 'resend_api_key'
+settings                                  -- key-value, cấu hình thông báo đơn hàng (quản lý qua UI /admin/cai-dat)
+├── key              TEXT PK              -- 'notification_email' | 'resend_api_key' | 'telegram_bot_token' | 'telegram_chat_id'
 ├── value            TEXT
 └── updated_at       DATETIME DEFAULT CURRENT_TIMESTAMP
 ```
 
-Migration files: [`migrations/0001_initial_schema.sql`](./migrations/0001_initial_schema.sql) (orders/order_items/contact_messages), [`migrations/0002_ecommerce_upgrade.sql`](./migrations/0002_ecommerce_upgrade.sql) (categories/products/admin_users/sessions + `payment_method` column), [`migrations/0003_seed_categories_products_admin.sql`](./migrations/0003_seed_categories_products_admin.sql) (dữ liệu mẫu: 3 danh mục, 6 sản phẩm, 1 tài khoản admin), [`migrations/0004_settings.sql`](./migrations/0004_settings.sql) (bảng `settings` + giá trị mặc định `notification_email='hlafreshfarm@gmail.com'`)
+Migration files: [`migrations/0001_initial_schema.sql`](./migrations/0001_initial_schema.sql) (orders/order_items/contact_messages), [`migrations/0002_ecommerce_upgrade.sql`](./migrations/0002_ecommerce_upgrade.sql) (categories/products/admin_users/sessions + `payment_method` column), [`migrations/0003_seed_categories_products_admin.sql`](./migrations/0003_seed_categories_products_admin.sql) (dữ liệu mẫu: 3 danh mục, 6 sản phẩm, 1 tài khoản admin), [`migrations/0004_settings.sql`](./migrations/0004_settings.sql) (bảng `settings` + giá trị mặc định `notification_email='hlafreshfarm@gmail.com'`), [`migrations/0005_telegram_settings.sql`](./migrations/0005_telegram_settings.sql) (thêm 2 key `telegram_bot_token`, `telegram_chat_id`)
 
 **Luồng dữ liệu khi khách đặt hàng:**
 
@@ -215,7 +222,8 @@ INSERT INTO orders (status='moi', payment_method=...) + INSERT INTO order_items
 Gửi email thông báo đơn hàng mới tới hlafreshfarm@gmail.com (chủ shop)
 và email xác nhận đơn hàng tới khách (nếu khách có điền email) qua Resend API,
 từ địa chỉ donhang@hlafreshfarm.com (domain đã xác minh trên Resend)
-(đọc API Key từ D1 bảng `settings`; lỗi gửi email KHÔNG chặn response)
++ gửi tin nhắn thông báo đơn hàng mới vào Group Telegram (Admin + Nhân viên) qua Telegram Bot API
+(đọc cấu hình từ D1 bảng `settings`; lỗi gửi thông báo (email hoặc Telegram) KHÔNG chặn response)
     │
     ▼
 [Browser] redirect → /thanks?order_id=...&payment_method=...
@@ -253,7 +261,8 @@ webapp/
 │   ├── 0001_initial_schema.sql             # orders, order_items, contact_messages
 │   ├── 0002_ecommerce_upgrade.sql          # categories, products, admin_users, sessions + payment_method
 │   ├── 0003_seed_categories_products_admin.sql  # dữ liệu mẫu
-│   └── 0004_settings.sql                   # settings (key-value) + notification_email mặc định
+│   ├── 0004_settings.sql                   # settings (key-value) + notification_email mặc định
+│   └── 0005_telegram_settings.sql          # thêm 2 key telegram_bot_token, telegram_chat_id
 ├── public/static/
 │   ├── app.js                    # Cart, modal, form submit, payment method, rate-limit, mobile menu
 │   ├── styles.css                # CSS site công khai
@@ -268,8 +277,8 @@ webapp/
 │   │   ├── db-products.ts        # Data access: categories/products (CRUD)
 │   │   ├── db-orders.ts          # Data access: orders/order_items, dashboard aggregates, order status
 │   │   ├── db-staff.ts           # Data access: admin_users (CRUD tài khoản admin/nhân viên)
-│   │   ├── db-settings.ts        # Data access: settings (notification_email, resend_api_key)
-│   │   └── notify.ts             # Gửi email thông báo đơn hàng mới (chủ shop) + email xác nhận (khách hàng) qua Resend API
+│   │   ├── db-settings.ts        # Data access: settings (notification_email, resend_api_key, telegram_bot_token, telegram_chat_id)
+│   │   └── notify.ts             # Gửi email thông báo đơn hàng mới (chủ shop) + email xác nhận (khách hàng) qua Resend API + thông báo Group Telegram qua Telegram Bot API
 │   ├── components/
 │   │   ├── Layout.tsx            # Layout/Header/Footer công khai + hằng số (SĐT, ngân hàng...)
 │   │   ├── AdminLayout.tsx       # Layout trang quản trị (sidebar + topbar, lọc theo role)
@@ -283,7 +292,7 @@ webapp/
 │   │       ├── Login.tsx / Dashboard.tsx / Orders.tsx
 │   │       ├── ProductsAdmin.tsx / ProductForm.tsx
 │   │       ├── Staff.tsx / StaffForm.tsx      # Quản lý tài khoản admin/nhân viên
-│   │       └── Settings.tsx                   # Cài đặt thông báo email (Resend)
+│   │       └── Settings.tsx                   # Cài đặt thông báo đơn hàng (Resend email + Telegram Group)
 │   └── routes/
 │       ├── order.ts               # POST/GET /api/order (gửi email thông báo sau khi lưu đơn)
 │       ├── contact.ts             # POST /api/contact
@@ -319,6 +328,8 @@ webapp/
 Admin có thể vào mục **"Nhân viên"** trên sidebar quản trị (`/admin/nhan-vien`) để tự tạo tài khoản cho từng nhân viên — không cần chạy lệnh SQL thủ công. Xem chi tiết ở mục 9.
 
 **Nhận thông báo email khi có đơn hàng mới**: Admin vào mục **"Cài đặt"** trên sidebar quản trị (`/admin/cai-dat`) để nhập **Resend API Key** (lấy tại [resend.com/api-keys](https://resend.com/api-keys)) và **email nhận thông báo** (mặc định `hlafreshfarm@gmail.com`). Sau khi lưu, mọi đơn hàng mới từ website sẽ tự động gửi email chi tiết đơn hàng đến địa chỉ này. Admin có thể bấm **"Gửi email test"** để kiểm tra cấu hình trước. Có thể đổi API Key hoặc email nhận bất kỳ lúc nào mà không cần deploy lại.
+
+**Nhận thông báo qua Group Telegram (Admin + Nhân viên)**: Cũng ở mục **"Cài đặt"** (`/admin/cai-dat`), phần **"Group Telegram"** — trang có sẵn hướng dẫn từng bước lấy **Bot Token** (tạo bot qua [@BotFather](https://t.me/BotFather) trên Telegram) và **Chat ID** (ID của Group đã thêm cả Admin + Nhân viên + bot vào). Sau khi nhập và lưu, mọi đơn hàng mới sẽ tự động gửi tin nhắn chi tiết vào Group đó — giúp **cả Admin và Nhân viên đều thấy ngay lập tức**, không phụ thuộc vào việc kiểm tra email. Admin có thể bấm **"Gửi Telegram test"** để kiểm tra cấu hình trước.
 
 **Email xác nhận đơn hàng cho khách**: Nếu khách có điền **email** lúc đặt hàng, hệ thống tự động gửi thêm 1 email xác nhận riêng cho khách (mã đơn hàng, sản phẩm, tổng tiền, và thông tin chuyển khoản SHB nếu khách chọn thanh toán chuyển khoản). Nếu khách không điền email, bước này được bỏ qua, không ảnh hưởng tới việc đặt hàng. Cả email cho khách và email cho chủ shop đều được gửi từ địa chỉ **`donhang@hlafreshfarm.com`** (domain `hlafreshfarm.com` đã xác minh trên Resend).
 
@@ -385,7 +396,7 @@ npx wrangler d1 execute hlafreshfarm-production --local --command="INSERT INTO a
 - ❌ **Chưa deploy production** — đang chờ chọn phương án triển khai Cloudflare (BYOK hoặc Genspark-hosted), xem [`DEPLOY.md`](./DEPLOY.md)
 - ⚠️ Admin đã có thể đổi mật khẩu cho **tài khoản khác** qua `/admin/nhan-vien/:id/sua`, nhưng chưa có trang **"đổi mật khẩu của chính mình"** dạng tự phục vụ (không cần đi qua danh sách Nhân viên)
 - ⚠️ `GET /api/order` hiện **chưa có xác thực** — nên chuyển sang dùng route `/admin/don-hang` (đã có xác thực) và deprecate endpoint JSON thô này
-- ✅ Đã có gửi email thông báo đơn hàng mới tới `hlafreshfarm@gmail.com` qua Resend (`/admin/cai-dat`), và email xác nhận đơn hàng gửi tới khách hàng (nếu có điền email), cả 2 gửi từ `donhang@hlafreshfarm.com` — chưa có gửi SMS/Zalo OA xác nhận cho khách
+- ✅ Đã có gửi email thông báo đơn hàng mới tới `hlafreshfarm@gmail.com` qua Resend (`/admin/cai-dat`), email xác nhận đơn hàng gửi tới khách hàng (nếu có điền email), cả 2 gửi từ `donhang@hlafreshfarm.com`, và thông báo đơn hàng mới qua Group Telegram (Admin + Nhân viên) — chưa có gửi SMS/Zalo OA xác nhận cho khách
 - ⚠️ Chưa có thanh toán online tự động xác nhận (chuyển khoản hiện là thủ công — khách chuyển tiền, admin xác nhận bằng mắt qua sao kê)
 - ⚠️ Chưa có phân trang/tìm kiếm cho danh sách đơn hàng/sản phẩm khi số lượng lớn
 - 💡 Có thể thêm rate-limit ở tầng server (hiện chỉ có ở client) để chống spam triệt để hơn
@@ -396,7 +407,7 @@ npx wrangler d1 execute hlafreshfarm-production --local --command="INSERT INTO a
 
 | Môi trường | Trạng thái | Ghi chú |
 |---|---|---|
-| Local (sandbox) | ✅ Hoạt động | Build thành công, migration 0001-0004 đã áp dụng D1 local, chạy qua PM2, đã test toàn bộ route công khai + luồng đặt hàng (COD & chuyển khoản) + đăng nhập admin/staff + phân quyền + CRUD sản phẩm + cập nhật trạng thái đơn hàng + CRUD tài khoản nhân viên + **gửi email thông báo đơn hàng mới (chủ shop) và email xác nhận đơn hàng (khách hàng) qua Resend, từ domain đã xác minh `donhang@hlafreshfarm.com` (đã test gửi thật thành công)**, kiểm tra console trình duyệt không lỗi |
+| Local (sandbox) | ✅ Hoạt động | Build thành công, migration 0001-0005 đã áp dụng D1 local, chạy qua PM2, đã test toàn bộ route công khai + luồng đặt hàng (COD & chuyển khoản) + đăng nhập admin/staff + phân quyền + CRUD sản phẩm + cập nhật trạng thái đơn hàng + CRUD tài khoản nhân viên + **gửi email thông báo đơn hàng mới (chủ shop) và email xác nhận đơn hàng (khách hàng) qua Resend, từ domain đã xác minh `donhang@hlafreshfarm.com` (đã test gửi thật thành công)** + **thông báo Group Telegram** (form lưu/gửi test đã kiểm tra luồng xử lý đúng, chờ admin nhập Bot Token/Chat ID thật để kích hoạt), kiểm tra console trình duyệt không lỗi |
 | Production (Cloudflare Pages) | ❌ Chưa deploy | Chờ chọn phương án deploy — xem [`DEPLOY.md`](./DEPLOY.md) |
 
 **Cập nhật lần cuối**: 2026-07-19

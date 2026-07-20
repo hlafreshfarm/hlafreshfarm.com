@@ -80,11 +80,12 @@ database_id = "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
 
 ## Bước 2. Áp dụng Migration lên D1 Production
 
-Có 4 file migration cần áp dụng theo thứ tự:
+Có 5 file migration cần áp dụng theo thứ tự:
 - `migrations/0001_initial_schema.sql` — tạo `orders`, `order_items`, `contact_messages`
 - `migrations/0002_ecommerce_upgrade.sql` — tạo `categories`, `products`, `admin_users`, `sessions` + thêm cột `payment_method` vào `orders`
 - `migrations/0003_seed_categories_products_admin.sql` — seed dữ liệu mẫu: 3 danh mục, 6 sản phẩm, **1 tài khoản admin** (username `admin`, mật khẩu xem trong README mục 7 — **đổi ngay sau khi deploy**)
 - `migrations/0004_settings.sql` — tạo bảng `settings` (key-value), seed `notification_email = 'hlafreshfarm@gmail.com'` (Resend API Key để trống — **phải nhập qua UI `/admin/cai-dat` sau khi deploy**, xem lưu ý cuối bước này)
+- `migrations/0005_telegram_settings.sql` — thêm 2 key `telegram_bot_token`, `telegram_chat_id` vào bảng `settings` (cả 2 để trống — **phải nhập qua UI `/admin/cai-dat` sau khi deploy** nếu muốn dùng thông báo Telegram)
 
 ```bash
 cd /home/user/webapp
@@ -110,6 +111,8 @@ npx wrangler d1 execute hlafreshfarm-production --command="SELECT name, slug FRO
 > ⚠️ **Quan trọng — cấu hình Resend API Key sau khi deploy production**: Migration `0004` chỉ seed sẵn `notification_email = 'hlafreshfarm@gmail.com'`, **không seed Resend API Key** (tránh lưu secret trong file migration commit lên git). Sau khi deploy, đăng nhập admin → vào mục **"Cài đặt"** (`/admin/cai-dat`) → nhập Resend API Key thật → bấm **"Gửi email test"** để xác nhận hoạt động. Nếu không cấu hình, website vẫn nhận đơn hàng bình thường — chỉ không gửi được email thông báo (lỗi này không chặn luồng đặt hàng của khách, chỉ log lại ở server).
 >
 > ℹ️ **Domain gửi email**: Email (cả thông báo cho chủ shop và email xác nhận cho khách) được gửi từ địa chỉ `donhang@hlafreshfarm.com` (hằng số `FROM_ADDRESS` trong `src/lib/notify.ts`). Domain `hlafreshfarm.com` đã được xác minh trên Resend (DNS records: SPF/DKIM đã thêm qua Resend dashboard) — không cần thêm cấu hình gì trong Cloudflare/wrangler cho việc này. Nếu sau này đổi sang domain khác, cần: (1) xác minh domain mới trên [resend.com/domains](https://resend.com/domains), (2) sửa lại hằng số `FROM_ADDRESS` trong `src/lib/notify.ts` và deploy lại.
+
+> ⚠️ **Quan trọng — cấu hình Telegram sau khi deploy production**: Migration `0005` seed sẵn 2 key `telegram_bot_token` và `telegram_chat_id` với giá trị rỗng (không lưu secret trong migration commit lên git). Sau khi deploy, đăng nhập admin → vào mục **"Cài đặt"** (`/admin/cai-dat`) → phần **"Group Telegram"** (có sẵn hướng dẫn từng bước trên trang) → tạo bot qua [@BotFather](https://t.me/BotFather), tạo Group Telegram gồm Admin + tất cả Nhân viên, thêm bot vào group, lấy Chat ID → nhập Bot Token + Chat ID vào form → bấm **"Gửi Telegram test"** để xác nhận hoạt động. Nếu không cấu hình, website vẫn nhận đơn hàng bình thường — chỉ không gửi được thông báo Telegram (lỗi này không chặn luồng đặt hàng của khách, chỉ log lại ở server).
 
 ---
 

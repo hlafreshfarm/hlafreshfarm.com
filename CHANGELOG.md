@@ -14,6 +14,29 @@ Tất cả các thay đổi đáng chú ý của dự án **HLA FreshFarm** đư
 
 ---
 
+## [2.4.0] — 2026-07-20
+
+### Thêm mới (Added)
+- **Thông báo đơn hàng mới qua Group Telegram** (Admin + Nhân viên cùng theo dõi): mỗi khi có đơn hàng mới, hệ thống tự động gửi tin nhắn chi tiết đơn hàng (khách hàng, SĐT, địa chỉ, sản phẩm, tổng tiền, phương thức thanh toán, thông tin chuyển khoản SHB nếu có) vào 1 Group Telegram đã cấu hình — giúp cả Admin và Nhân viên nhận biết ngay lập tức, tránh trường hợp Admin chưa kịp kiểm tra email
+  - **UI "Cài đặt" mở rộng** (`/admin/cai-dat`, chỉ admin): thêm khối cấu hình **"Group Telegram"** riêng bên dưới khối Email, gồm 2 trường **Telegram Bot Token** và **Telegram Chat ID**, lưu vào D1 (bảng `settings`), không cần deploy lại khi cần đổi
+  - Trang Cài đặt có sẵn **hướng dẫn từng bước** (dạng `<details>` thu gọn) để lấy Bot Token qua [@BotFather](https://t.me/BotFather) và lấy Chat ID của Group qua Telegram Bot API `getUpdates`
+  - Nút **"Gửi Telegram test"** để xác nhận cấu hình hoạt động đúng trước khi dùng thật
+  - `POST /api/order` sau khi lưu đơn hàng và gửi email thành công sẽ **tự động gọi Telegram Bot API `sendMessage`** gửi tin nhắn HTML-format tới Chat ID đã cấu hình — **lỗi gửi Telegram không làm hỏng luồng đặt hàng của khách** (chỉ log lại, response vẫn trả `success: true`), độc lập hoàn toàn với luồng gửi email (dù email lỗi, Telegram vẫn được gửi và ngược lại)
+- **Bảng D1 mở rộng**: thêm 2 key mới `telegram_bot_token`, `telegram_chat_id` vào bảng `settings` — migration `migrations/0005_telegram_settings.sql`
+- **Hàm mới trong `src/lib/notify.ts`**: `sendOrderTelegramNotification()` (gửi thông báo đơn hàng vào group), `sendTelegramTestMessage()` (gửi tin nhắn test riêng, dùng cho nút "Gửi Telegram test")
+- **Mở rộng `src/lib/db-settings.ts`**: `SettingsMap` và `getSettings()` hỗ trợ thêm 2 field Telegram
+
+### Đã kiểm tra (Verified)
+- Build TypeScript/Vite thành công, không lỗi
+- Migration `0005` áp dụng thành công lên D1 local, xác nhận 4 key trong bảng `settings`
+- Lưu cấu hình Telegram (Bot Token + Chat ID) qua form → xác nhận lưu đúng vào D1
+- Bấm "Gửi Telegram test" với token giả → nhận lỗi `Unauthorized` từ Telegram API, hiển thị đúng thông báo lỗi trên UI, không crash
+- Đặt đơn hàng test với cấu hình Telegram sai (token giả) → đơn hàng vẫn lưu thành công (`success: true`), lỗi gửi Telegram chỉ log warning ở server, không chặn response
+- Xác nhận route `/admin/cai-dat/telegram` và `/admin/cai-dat/telegram/gui-test` đều được bảo vệ bởi `requireAdmin` (staff không truy cập được)
+- Đã xoá dữ liệu đơn hàng test và reset cấu hình Telegram giả khỏi D1 sau khi kiểm tra
+
+---
+
 ## [2.3.0] — 2026-07-19
 
 ### Thêm mới (Added)
