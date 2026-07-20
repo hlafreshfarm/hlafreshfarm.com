@@ -34,7 +34,13 @@ Dự án bắt đầu là bản **viết lại full-stack** từ website tĩnh g
 - ✅ **2 vai trò (role)**:
   - **`admin`**: toàn quyền — dashboard đầy đủ (kèm doanh thu), quản lý đơn hàng, **CRUD sản phẩm** (thêm/sửa/xoá/ẩn-hiện)
   - **`staff`**: chỉ xem dashboard (không thấy doanh thu), xem & cập nhật trạng thái đơn hàng — **không được** truy cập trang quản lý sản phẩm (chặn ở middleware, trả 403)
-- ✅ Dashboard (`/admin`): số đơn hàng mới, số đơn hôm nay, doanh thu hôm nay (chỉ admin), top sản phẩm bán chạy
+- ✅ **Dashboard (`/admin`) — thiết kế mới "Fresh Organic Modern" (v2.4.1)**: giao diện chuyên nghiệp hơn theo mockup tham khảo, toàn bộ số liệu lấy trực tiếp từ D1 (không hard-code)
+  - **4 thẻ KPI** kèm icon màu + % thay đổi so với hôm qua: Doanh thu hôm nay (chỉ admin), Đơn hàng hôm nay, Khách hàng mới (dựa trên số điện thoại lần đầu xuất hiện), Sản phẩm sắp hết hàng
+  - **Biểu đồ doanh thu 7 ngày qua** (Chart.js, line chart) — đọc từ chuỗi doanh thu theo ngày trong D1
+  - **Đơn hàng mới nhất** (5 đơn gần nhất) — hiển thị dạng danh sách với pill trạng thái màu (Mới/Đang xử lý/Đang giao/Đã giao/Đã hủy) và thời gian tương đối ("2 giờ trước"...)
+  - **Sản phẩm bán chạy** — bảng kèm ảnh, danh mục, số lượng đã bán, doanh thu
+  - **Sản phẩm sắp hết hàng** — bảng kèm ảnh, tồn kho hiện tại, ngưỡng tối thiểu, pill trạng thái (Sắp hết/Thấp/Đủ hàng) — dựa trên 2 cột mới `stock_quantity`, `stock_min` thêm vào bảng `products`
+  - Sidebar/Header dùng chung (`AdminLayout.tsx`) cũng được thiết kế lại: sidebar nền trắng + accent xanh lá, header có avatar + vai trò, chuông thông báo có badge số đơn mới, responsive rút gọn thành menu ẩn/hiện trên mobile
 - ✅ Quản lý đơn hàng (`/admin/don-hang`): danh sách đơn hàng, chi tiết sản phẩm trong đơn, **cập nhật trạng thái** theo luồng `mới → đang xử lý → đang giao → đã giao / đã hủy`
 - ✅ Quản lý sản phẩm (`/admin/san-pham`, chỉ admin): danh sách, thêm mới, sửa, xoá, **bật/tắt hiển thị** (ẩn khỏi site công khai nhưng không xoá dữ liệu)
 - ✅ Mỗi nhân viên có **tài khoản riêng** (bảng `admin_users`, không dùng tài khoản chung)
@@ -146,6 +152,8 @@ products
 ├── short_desc        TEXT
 ├── features          TEXT              -- JSON array dạng string, ví dụ: ["Đặc điểm 1","Đặc điểm 2"]
 ├── is_active         INTEGER NOT NULL DEFAULT 1   -- bật/tắt hiển thị công khai
+├── stock_quantity    INTEGER NOT NULL DEFAULT 50  -- tồn kho hiện tại (mới, phục vụ Dashboard "Sản phẩm sắp hết hàng")
+├── stock_min         INTEGER NOT NULL DEFAULT 10  -- ngưỡng tối thiểu, <= ngưỡng này coi là sắp hết (mới)
 └── created_at        DATETIME DEFAULT CURRENT_TIMESTAMP
 
 admin_users
@@ -202,7 +210,7 @@ settings                                  -- key-value, cấu hình thông báo 
 └── updated_at       DATETIME DEFAULT CURRENT_TIMESTAMP
 ```
 
-Migration files: [`migrations/0001_initial_schema.sql`](./migrations/0001_initial_schema.sql) (orders/order_items/contact_messages), [`migrations/0002_ecommerce_upgrade.sql`](./migrations/0002_ecommerce_upgrade.sql) (categories/products/admin_users/sessions + `payment_method` column), [`migrations/0003_seed_categories_products_admin.sql`](./migrations/0003_seed_categories_products_admin.sql) (dữ liệu mẫu: 3 danh mục, 6 sản phẩm, 1 tài khoản admin), [`migrations/0004_settings.sql`](./migrations/0004_settings.sql) (bảng `settings` + giá trị mặc định `notification_email='hlafreshfarm@gmail.com'`), [`migrations/0005_telegram_settings.sql`](./migrations/0005_telegram_settings.sql) (thêm 2 key `telegram_bot_token`, `telegram_chat_id`)
+Migration files: [`migrations/0001_initial_schema.sql`](./migrations/0001_initial_schema.sql) (orders/order_items/contact_messages), [`migrations/0002_ecommerce_upgrade.sql`](./migrations/0002_ecommerce_upgrade.sql) (categories/products/admin_users/sessions + `payment_method` column), [`migrations/0003_seed_categories_products_admin.sql`](./migrations/0003_seed_categories_products_admin.sql) (dữ liệu mẫu: 3 danh mục, 6 sản phẩm, 1 tài khoản admin), [`migrations/0004_settings.sql`](./migrations/0004_settings.sql) (bảng `settings` + giá trị mặc định `notification_email='hlafreshfarm@gmail.com'`), [`migrations/0005_telegram_settings.sql`](./migrations/0005_telegram_settings.sql) (thêm 2 key `telegram_bot_token`, `telegram_chat_id`), [`migrations/0006_product_stock.sql`](./migrations/0006_product_stock.sql) (thêm cột `stock_quantity`, `stock_min` vào `products` + seed số liệu tồn kho minh hoạ cho 6 sản phẩm hiện có, phục vụ widget "Sản phẩm sắp hết hàng" trên Dashboard mới)
 
 **Luồng dữ liệu khi khách đặt hàng:**
 
@@ -402,12 +410,15 @@ npx wrangler d1 execute hlafreshfarm-production --local --command="INSERT INTO a
 - 💡 Có thể thêm rate-limit ở tầng server (hiện chỉ có ở client) để chống spam triệt để hơn
 - 💡 Có thể thêm ảnh sản phẩm dạng WebP responsive (`srcset`) để tối ưu tốc độ tải trên di động
 - 💡 Có thể thêm log lịch sử thay đổi trạng thái đơn hàng (ai đổi, khi nào)
+- ✅ Dashboard/Tổng quan đã được thiết kế lại chuyên nghiệp hơn (v2.4.1) theo mockup tham khảo — **các trang quản trị khác (Đơn hàng, Sản phẩm, Nhân viên, Cài đặt) vẫn dùng giao diện cũ**, chưa được đồng bộ theo phong cách mới; nên làm tiếp ở phiên bản sau để toàn bộ admin panel nhất quán
+- 💡 Widget "Khách hàng mới" hiện định danh khách theo **số điện thoại** (chưa có bảng khách hàng riêng) — nếu sau này có tài khoản khách hàng thật, nên chuyển sang đếm theo `customer_id`
+- 💡 Tồn kho (`stock_quantity`) hiện chỉnh thủ công qua form Sửa sản phẩm, **chưa tự trừ kho khi có đơn hàng mới** — cần bổ sung logic trừ kho tự động nếu muốn theo dõi tồn kho chính xác theo thời gian thực
 
 ## 11. Trạng thái triển khai
 
 | Môi trường | Trạng thái | Ghi chú |
 |---|---|---|
-| Local (sandbox) | ✅ Hoạt động | Build thành công, migration 0001-0005 đã áp dụng D1 local, chạy qua PM2, đã test toàn bộ route công khai + luồng đặt hàng (COD & chuyển khoản) + đăng nhập admin/staff + phân quyền + CRUD sản phẩm + cập nhật trạng thái đơn hàng + CRUD tài khoản nhân viên + **gửi email thông báo đơn hàng mới (chủ shop) và email xác nhận đơn hàng (khách hàng) qua Resend, từ domain đã xác minh `donhang@hlafreshfarm.com` (đã test gửi thật thành công)** + **thông báo Group Telegram** (form lưu/gửi test đã kiểm tra luồng xử lý đúng, chờ admin nhập Bot Token/Chat ID thật để kích hoạt), kiểm tra console trình duyệt không lỗi |
+| Local (sandbox) | ✅ Hoạt động | Build thành công, migration 0001-0006 đã áp dụng D1 local, chạy qua PM2, đã test toàn bộ route công khai + luồng đặt hàng (COD & chuyển khoản) + đăng nhập admin/staff + phân quyền + CRUD sản phẩm (kèm tồn kho) + cập nhật trạng thái đơn hàng + CRUD tài khoản nhân viên + **gửi email thông báo đơn hàng mới (chủ shop) và email xác nhận đơn hàng (khách hàng) qua Resend, từ domain đã xác minh `donhang@hlafreshfarm.com` (đã test gửi thật thành công)** + **thông báo Group Telegram** (form lưu/gửi test đã kiểm tra luồng xử lý đúng, chờ admin nhập Bot Token/Chat ID thật để kích hoạt) + **Dashboard/Tổng quan thiết kế lại (v2.4.1)** với dữ liệu thật từ D1 (KPI, biểu đồ doanh thu 7 ngày, đơn hàng mới nhất, sản phẩm bán chạy, sản phẩm sắp hết hàng — đã kiểm tra cả 2 vai trò admin/staff), kiểm tra console trình duyệt không lỗi |
 | Production (Cloudflare Pages) | ❌ Chưa deploy | Chờ chọn phương án deploy — xem [`DEPLOY.md`](./DEPLOY.md) |
 
-**Cập nhật lần cuối**: 2026-07-19
+**Cập nhật lần cuối**: 2026-07-20

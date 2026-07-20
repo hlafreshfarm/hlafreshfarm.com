@@ -5,6 +5,8 @@ interface AdminLayoutProps {
   title: string
   activePath: string
   user: AdminUser
+  /** Số đơn hàng mới chưa xử lý — hiển thị dạng badge đỏ trên chuông thông báo ở header (0 = ẩn badge) */
+  notifCount?: number
   children: any
 }
 
@@ -16,7 +18,10 @@ const NAV_ITEMS = [
   { href: '/admin/cai-dat', icon: 'fa-bell', label: 'Cài đặt', roles: ['admin'] }
 ]
 
-export const AdminLayout: FC<AdminLayoutProps> = ({ title, activePath, user, children }) => {
+export const AdminLayout: FC<AdminLayoutProps> = ({ title, activePath, user, notifCount = 0, children }) => {
+  const initial = (user.full_name || user.username || '?').trim().charAt(0).toUpperCase()
+  const roleLabel = user.role === 'admin' ? 'Quản trị viên' : 'Nhân viên'
+
   return (
     <html lang="vi">
       <head>
@@ -31,13 +36,19 @@ export const AdminLayout: FC<AdminLayoutProps> = ({ title, activePath, user, chi
         />
         <link rel="stylesheet" href="/static/admin.css" />
       </head>
-      <body class="bg-gray-50 font-sans">
+      <body class="font-sans">
         <div class="admin-shell">
-          <aside class="admin-sidebar">
+          <input type="checkbox" id="admin-sidebar-toggle" class="admin-sidebar-toggle-input" />
+
+          <aside class="admin-sidebar" id="admin-sidebar">
             <div class="admin-sidebar-brand">
-              <span style="color:#d1beaa;">HLA</span><span style="color:#66a530;">Fresh</span><span style="color:#d1beaa;">Farm</span>
+              <span class="admin-brand-logo"><i class="fas fa-leaf"></i></span>
+              <span class="admin-brand-text">
+                <span class="brand-hla">HLA</span>
+                <span class="brand-fresh">FreshFarm</span>
+              </span>
             </div>
-            <div class="admin-sidebar-sub">Trang quản trị</div>
+
             <nav class="admin-nav">
               {NAV_ITEMS.filter((item) => item.roles.includes(user.role)).map((item) => (
                 <a href={item.href} class={`admin-nav-link ${activePath === item.href ? 'active' : ''}`}>
@@ -45,31 +56,54 @@ export const AdminLayout: FC<AdminLayoutProps> = ({ title, activePath, user, chi
                   <span>{item.label}</span>
                 </a>
               ))}
-            </nav>
-            <div class="admin-sidebar-footer">
-              <a href="/" class="admin-nav-link">
+              <a href="/" class="admin-nav-link admin-nav-link-muted">
                 <i class="fas fa-arrow-left"></i>
                 <span>Về trang bán hàng</span>
               </a>
+              <form method="post" action="/dang-xuat" class="admin-nav-logout-form">
+                <button type="submit" class="admin-nav-link admin-nav-link-danger admin-nav-link-btn">
+                  <i class="fas fa-sign-out-alt"></i>
+                  <span>Đăng xuất</span>
+                </button>
+              </form>
+            </nav>
+
+            <div class="admin-sidebar-promo">
+              <img src="/static/images/hop-qua.webp" alt="Nông sản HLA FreshFarm" />
+              <div class="admin-sidebar-promo-text">
+                <strong>HLA FreshFarm</strong>
+                <span>Nông sản sạch cho cuộc sống xanh 🌱</span>
+              </div>
             </div>
+            <div class="admin-sidebar-copyright">© {new Date().getFullYear()} HLA FreshFarm</div>
           </aside>
+
+          <label for="admin-sidebar-toggle" class="admin-sidebar-overlay"></label>
 
           <div class="admin-main">
             <header class="admin-topbar">
+              <label for="admin-sidebar-toggle" class="admin-topbar-burger" aria-label="Menu">
+                <i class="fas fa-bars"></i>
+              </label>
               <h1 class="admin-topbar-title">{title}</h1>
-              <div class="admin-topbar-user">
-                <div class="admin-user-badge">
-                  <i class="fas fa-user-circle"></i>
-                  <span>{user.full_name || user.username}</span>
-                  <span class={`admin-role-tag ${user.role === 'admin' ? 'role-admin' : 'role-staff'}`}>
-                    {user.role === 'admin' ? 'Quản trị viên' : 'Nhân viên'}
+
+              <div class="admin-topbar-search">
+                <i class="fas fa-search"></i>
+                <input type="text" placeholder="Tìm kiếm..." disabled title="Tính năng tìm kiếm đang được phát triển" />
+              </div>
+
+              <div class="admin-topbar-right">
+                <a href="/admin/don-hang" class="admin-notif-bell" title="Đơn hàng mới">
+                  <i class="fas fa-bell"></i>
+                  {notifCount > 0 ? <span class="admin-notif-badge">{notifCount > 99 ? '99+' : notifCount}</span> : null}
+                </a>
+                <div class="admin-user-chip">
+                  <span class="admin-user-avatar">{initial}</span>
+                  <span class="admin-user-info">
+                    <strong>{user.full_name || user.username}</strong>
+                    <span class={`admin-role-tag ${user.role === 'admin' ? 'role-admin' : 'role-staff'}`}>{roleLabel}</span>
                   </span>
                 </div>
-                <form method="post" action="/dang-xuat" style="display:inline;">
-                  <button type="submit" class="admin-logout-btn">
-                    <i class="fas fa-sign-out-alt mr-1"></i>Đăng xuất
-                  </button>
-                </form>
               </div>
             </header>
             <main class="admin-content">{children}</main>

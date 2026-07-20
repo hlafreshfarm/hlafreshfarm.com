@@ -14,6 +14,38 @@ Tất cả các thay đổi đáng chú ý của dự án **HLA FreshFarm** đư
 
 ---
 
+## [2.4.1] — 2026-07-20
+
+### Thêm mới (Added)
+- **Thiết kế lại toàn bộ trang "Tổng quan" (Dashboard) trong khu vực Admin** theo phong cách "Fresh Organic Modern", dựa trên bản gợi ý PRD và ảnh mockup do người dùng cung cấp — **chỉ áp dụng cho trang Tổng quan và khung sườn chung (sidebar/header)**, các trang admin khác (Đơn hàng, Sản phẩm, Nhân viên, Cài đặt) **giữ nguyên giao diện cũ** ở phiên bản này
+  - **4 thẻ KPI** đầu trang: Doanh thu hôm nay (chỉ Admin xem được, Nhân viên thấy thông báo khoá), Đơn hàng hôm nay, Khách hàng mới hôm nay, Sản phẩm sắp hết hàng — mỗi thẻ có icon màu riêng và % thay đổi so với hôm qua (tính từ dữ liệu thật trong D1, không hard-code)
+  - **Biểu đồ doanh thu 7 ngày qua** dùng Chart.js (CDN `chart.js@4.4.4`), dữ liệu lấy từ D1 theo ngày, tự lấp đầy các ngày không có đơn hàng bằng giá trị 0 để biểu đồ không bị đứt đoạn
+  - **Panel "Đơn hàng mới nhất"**: 5 đơn hàng gần nhất kèm badge trạng thái màu sắc và thời gian tương đối ("x phút trước")
+  - **Bảng "Sản phẩm bán chạy"**: top 5 sản phẩm theo số lượng bán, kèm ảnh thumbnail và tổng doanh thu từng sản phẩm
+  - **Bảng "Sản phẩm sắp hết hàng"**: sản phẩm có `stock_quantity` gần hoặc dưới `stock_min`, kèm badge mức độ (hết hàng / sắp hết / cần theo dõi)
+  - **Thiết kế lại `AdminLayout`** (sidebar + header dùng chung cho mọi trang admin): sidebar nền trắng với logo lá cây, thẻ trang trí quảng bá thương hiệu; header có thanh tìm kiếm (placeholder, chưa hoạt động), chuông thông báo có badge số đơn hàng mới, avatar người dùng kèm vai trò; sidebar chuyển thành menu ẩn/hiện trên di động bằng CSS thuần (checkbox + label, không cần JavaScript)
+- **Theo dõi tồn kho sản phẩm**: thêm 2 cột `stock_quantity` (số lượng còn), `stock_min` (ngưỡng cảnh báo tối thiểu) vào bảng `products` — migration `migrations/0006_product_stock.sql`, kèm dữ liệu minh hoạ cho 6 sản phẩm hiện có
+  - Thêm 2 trường **"Tồn kho hiện tại"** và **"Ngưỡng tồn kho tối thiểu"** vào form Thêm/Sửa sản phẩm (`/admin/san-pham`) để admin tự cập nhật số liệu thật
+  - Hàm mới trong `src/lib/db-products.ts`: `countLowStockProducts()`, `listLowStockProducts()`
+  - Hàm mới trong `src/lib/db-orders.ts`: `getRevenueSeries()` (doanh thu theo ngày, tự lấp ngày trống), `getBestSellersDetailed()`, `getYesterdayRevenue()`, `countYesterdayOrders()`, `countNewCustomersToday()`, `countNewCustomersYesterday()`
+  - "Khách hàng mới" được định nghĩa tạm thời là số điện thoại đặt đơn hàng đầu tiên trong ngày hôm nay (chưa có bảng khách hàng riêng)
+
+### Nguyên tắc thiết kế
+- **Không hard-code số liệu**: toàn bộ số trên Dashboard đều truy vấn thật từ D1 tại thời điểm tải trang, đúng yêu cầu trong bản PRD gốc
+- **Không bịa số liệu khi thiếu dữ liệu lịch sử**: thẻ KPI "Sản phẩm sắp hết hàng" không hiển thị % thay đổi so với hôm qua (khác với 3 thẻ còn lại) vì hệ thống chưa lưu lịch sử tồn kho theo ngày — thay vào đó hiển thị thông báo ngắn theo tình trạng hiện tại
+
+### Đã kiểm tra (Verified)
+- Build TypeScript/Vite thành công, không lỗi (`dist/_worker.js` ~209.6 kB gzip ~52 kB)
+- Migration `0006` áp dụng thành công lên D1 local (9 lệnh SQL chạy không lỗi)
+- Đăng nhập Admin → trang Tổng quan hiển thị đúng 4 thẻ KPI, số liệu khớp với dữ liệu thật trong D1 (đơn hàng, doanh thu, sản phẩm sắp hết hàng)
+- Đăng nhập vai trò Nhân viên → thẻ "Doanh thu hôm nay" hiển thị đúng thông báo khoá "Chỉ Quản trị viên xem được", không lộ số liệu
+- Biểu đồ doanh thu 7 ngày hiển thị đúng nhãn ngày và dữ liệu khớp với đơn hàng thật trong D1
+- Kiểm tra các trang admin khác chưa chỉnh sửa (`/admin/don-hang`, `/admin/san-pham`, `/admin/cai-dat`, `/admin/nhan-vien`) vẫn hoạt động và hiển thị đúng sau khi thay toàn bộ `admin.css` — xác nhận các class CSS cũ (`.admin-panel`, `.admin-table`, `.status-select`, `.pm-badge`, v.v.) được giữ nguyên
+- Form Sửa sản phẩm hiển thị đúng 2 trường tồn kho mới, giá trị mặc định hợp lý
+- Đã tạo và xoá sạch route debug tạm thời dùng để kiểm tra giao diện (không còn tồn tại trong code, xác nhận trả về 302 redirect như mọi route admin khác)
+
+---
+
 ## [2.4.0] — 2026-07-20
 
 ### Thêm mới (Added)

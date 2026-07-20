@@ -13,8 +13,14 @@ import {
   getOrderItems,
   countNewOrders,
   countTodayOrders,
+  countYesterdayOrders,
   getTodayRevenue,
+  getYesterdayRevenue,
   getBestSellers,
+  getBestSellersDetailed,
+  countNewCustomersToday,
+  countNewCustomersYesterday,
+  getRevenueSeries,
   updateOrderStatus,
   ORDER_STATUSES,
   type OrderStatus
@@ -26,7 +32,9 @@ import {
   createProduct,
   updateProduct,
   toggleProductActive,
-  deleteProduct
+  deleteProduct,
+  countLowStockProducts,
+  listLowStockProducts
 } from '../lib/db-products'
 import {
   listStaffUsers,
@@ -50,20 +58,48 @@ adminRoutes.get('/', async (c) => {
   const db = c.env.DB
   const user = c.get('user')!
 
-  const [newOrdersCount, todayOrdersCount, bestSellers] = await Promise.all([
+  const [
+    newOrdersCount,
+    todayOrdersCount,
+    yesterdayOrdersCount,
+    newCustomersToday,
+    newCustomersYesterday,
+    lowStockCount,
+    recentOrders,
+    revenueSeries,
+    bestSellers,
+    lowStockProducts
+  ] = await Promise.all([
     countNewOrders(db),
     countTodayOrders(db),
-    getBestSellers(db, 5)
+    countYesterdayOrders(db),
+    countNewCustomersToday(db),
+    countNewCustomersYesterday(db),
+    countLowStockProducts(db),
+    listOrders(db, 5),
+    getRevenueSeries(db, 7),
+    getBestSellersDetailed(db, 5),
+    listLowStockProducts(db, 5)
   ])
+
   const todayRevenue = user.role === 'admin' ? await getTodayRevenue(db) : 0
+  const yesterdayRevenue = user.role === 'admin' ? await getYesterdayRevenue(db) : 0
 
   return c.html(
     <Dashboard
       user={user}
       newOrdersCount={newOrdersCount}
       todayRevenue={todayRevenue}
+      yesterdayRevenue={yesterdayRevenue}
       todayOrdersCount={todayOrdersCount}
+      yesterdayOrdersCount={yesterdayOrdersCount}
+      newCustomersToday={newCustomersToday}
+      newCustomersYesterday={newCustomersYesterday}
+      lowStockCount={lowStockCount}
+      recentOrders={recentOrders}
+      revenueSeries={revenueSeries}
       bestSellers={bestSellers}
+      lowStockProducts={lowStockProducts}
     />
   )
 })
@@ -455,6 +491,8 @@ function parseProductForm(body: Record<string, any>) {
     image: String(body.image || '').trim() || undefined,
     short_desc: String(body.short_desc || '').trim() || undefined,
     features,
-    is_active: body.is_active === 'on' || body.is_active === 'true'
+    is_active: body.is_active === 'on' || body.is_active === 'true',
+    stock_quantity: body.stock_quantity !== undefined && body.stock_quantity !== '' ? Number(body.stock_quantity) : undefined,
+    stock_min: body.stock_min !== undefined && body.stock_min !== '' ? Number(body.stock_min) : undefined
   }
 }

@@ -64,6 +64,14 @@ export const ProductFormPage: FC<ProductFormProps> = ({ user, categories, produc
                 <input type="text" name="unit" value={product?.unit || ''} placeholder="500g / hộp" />
               </div>
               <div class="admin-form-group">
+                <label>Tồn kho hiện tại</label>
+                <input type="number" name="stock_quantity" min="0" value={product?.stock_quantity ?? 50} />
+              </div>
+              <div class="admin-form-group">
+                <label>Ngưỡng tồn kho tối thiểu</label>
+                <input type="number" name="stock_min" min="0" value={product?.stock_min ?? 10} />
+              </div>
+              <div class="admin-form-group">
                 <label>Nhãn (badge)</label>
                 <input type="text" name="badge" value={product?.badge || ''} placeholder="Sản phẩm yêu thích" />
               </div>

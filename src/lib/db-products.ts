@@ -27,6 +27,8 @@ export interface ProductRow {
   icon: string | null
   is_active: number
   sort_order: number
+  stock_quantity: number
+  stock_min: number
 }
 
 export interface Product extends Omit<ProductRow, 'features'> {
@@ -120,14 +122,16 @@ export interface ProductInput {
   icon?: string
   is_active?: boolean
   sort_order?: number
+  stock_quantity?: number
+  stock_min?: number
 }
 
 export async function createProduct(db: D1Database, input: ProductInput): Promise<number> {
   const result = await db
     .prepare(
       `INSERT INTO products
-        (slug, sku, category_id, name, short_desc, image, badge, features, price_original, price_sale, unit, theme, icon, is_active, sort_order)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        (slug, sku, category_id, name, short_desc, image, badge, features, price_original, price_sale, unit, theme, icon, is_active, sort_order, stock_quantity, stock_min)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .bind(
       input.slug,
@@ -144,7 +148,9 @@ export async function createProduct(db: D1Database, input: ProductInput): Promis
       input.theme || null,
       input.icon || null,
       input.is_active === false ? 0 : 1,
-      input.sort_order ?? 0
+      input.sort_order ?? 0,
+      input.stock_quantity ?? 50,
+      input.stock_min ?? 10
     )
     .run()
   return Number(result.meta.last_row_id)
@@ -156,7 +162,7 @@ export async function updateProduct(db: D1Database, id: number, input: ProductIn
       `UPDATE products SET
         slug = ?, sku = ?, category_id = ?, name = ?, short_desc = ?, image = ?, badge = ?,
         features = ?, price_original = ?, price_sale = ?, unit = ?, theme = ?, icon = ?,
-        is_active = ?, sort_order = ?, updated_at = CURRENT_TIMESTAMP
+        is_active = ?, sort_order = ?, stock_quantity = ?, stock_min = ?, updated_at = CURRENT_TIMESTAMP
        WHERE id = ?`
     )
     .bind(
@@ -175,6 +181,8 @@ export async function updateProduct(db: D1Database, id: number, input: ProductIn
       input.icon || null,
       input.is_active === false ? 0 : 1,
       input.sort_order ?? 0,
+      input.stock_quantity ?? 50,
+      input.stock_min ?? 10,
       id
     )
     .run()
@@ -189,4 +197,27 @@ export async function toggleProductActive(db: D1Database, id: number, isActive: 
 
 export async function deleteProduct(db: D1Database, id: number): Promise<void> {
   await db.prepare(`DELETE FROM products WHERE id = ?`).bind(id).run()
+}
+
+/** Số sản phẩm đang hiển thị có tồn kho <= ngưỡng tối thiểu (sắp hết hàng) */
+export async function countLowStockProducts(db: D1Database): Promise<number> {
+  const row = await db
+    .prepare(`SELECT COUNT(*) as cnt FROM products WHERE is_active = 1 AND stock_quantity <= stock_min`)
+    .first<{ cnt: number }>()
+  return row?.cnt || 0
+}
+
+/** Danh sách sản phẩm sắp hết / tồn kho thấp, sắp theo mức độ khan hiếm (tồn kho ít nhất trước) */
+export async function listLowStockProducts(db: D1Database, limit = 5): Promise<Product[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT p.*, c.slug as category_slug, c.name as category_name
+       FROM products p JOIN categories c ON c.id = p.category_id
+       WHERE p.is_active = 1 AND p.stock_quantity <= p.stock_min * 1.5
+       ORDER BY (CAST(p.stock_quantity AS REAL) / p.stock_min) ASC
+       LIMIT ?`
+    )
+    .bind(limit)
+    .all<ProductRow>()
+  return (results || []).map(parseFeatures)
 }
