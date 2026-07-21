@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 import type { Bindings } from '../index'
+import { sendContactNotificationEmail, sendContactTelegramNotification } from '../lib/notify'
 
 export const contactRoutes = new Hono<{ Bindings: Bindings }>()
 
@@ -50,6 +51,27 @@ contactRoutes.post('/', async (c) => {
         payload.message.trim()
       )
       .run()
+
+    // Gửi email thông báo qua Resend + tin nhắn Telegram tới Group đã khai báo trong
+    // Cài đặt thông báo (/admin/cai-dat) để Admin/Nhân viên biết ngay có người liên hệ —
+    // không chặn response nếu gửi lỗi (chỉ log lại), liên hệ vẫn được lưu và trả về thành công.
+    const notifyData = {
+      name: payload.name.trim(),
+      phone: payload.phone?.trim() || null,
+      email: payload.email?.trim() || null,
+      subject: payload.subject?.trim() || null,
+      message: payload.message.trim()
+    }
+
+    const emailResult = await sendContactNotificationEmail(db, notifyData)
+    if (!emailResult.sent) {
+      console.warn('Gửi email thông báo liên hệ thất bại:', emailResult.error)
+    }
+
+    const telegramResult = await sendContactTelegramNotification(db, notifyData)
+    if (!telegramResult.sent) {
+      console.warn('Gửi thông báo Telegram liên hệ thất bại:', telegramResult.error)
+    }
 
     return c.json({ success: true })
   } catch (err) {

@@ -14,6 +14,35 @@ Tất cả các thay đổi đáng chú ý của dự án **HLA FreshFarm** đư
 
 ---
 
+## [2.5.3] — 2026-07-21
+
+### Thay đổi (Changed) — đồng bộ giao diện trang `/contact` đúng theo file thiết kế mẫu `contact.html`
+- **Breadcrumb**: thêm thanh điều hướng "Trang chủ > Liên hệ" (`bg-gray-100`) ngay dưới Header, đúng thiết kế mẫu — trang duy nhất trên site có breadcrumb (không tạo component chia sẻ vì mẫu chỉ hiển thị ở trang này)
+- **Hero Section**: thêm dải pill "Nếu bạn đang tìm:" (3 thẻ bo tròn `bg-white/20`) và dòng kết "👉 Chúng tôi luôn sẵn sàng lắng nghe." còn thiếu ở bản cũ
+- **Đoạn mở đầu (Opening Quote)**: thêm **section hoàn toàn mới** (`bg-gradient-to-br from-green-50 to-yellow-50`) với trích dẫn lớn `.quote-large` — trước đây không có
+- **"Bạn Muốn Liên Hệ Về Điều Gì?"**: thêm **section hoàn toàn mới** — lưới 3 thẻ `.contact-card` (Hợp tác & Đối tác / Sản phẩm & Trải nghiệm / Dự án địa phương), mỗi thẻ có icon emoji, viền màu và danh sách check-list riêng, đúng mẫu
+- **Form liên hệ**: tách ra thành **section riêng độc lập** (`id="contact-form"`, trước đây bị gộp lẫn vào section giới thiệu) — bố cục 2 cột: form trong thẻ trắng bo góc lớn (bên trái) + ảnh minh hoạ `.section-image` cao 500px và khối trích dẫn (bên phải); form đổi từ 5 trường (gồm "Chủ đề") xuống đúng 4 trường theo mẫu (Họ tên, Email, SĐT, Nội dung — bỏ trường "Chủ đề" để khớp thiết kế, backend vẫn hỗ trợ trường này nếu cần dùng lại); nút submit đổi thành "GỬI LỜI NHẮN" full-width có hiệu ứng `cta-pulse`
+- **"Liên Hệ Trực Tiếp"**: thêm **section hoàn toàn mới** — lưới 3 thẻ bấm được (`<a>`) cho Hotline/Email/Website, mỗi thẻ đổi màu viền khi hover, đúng mẫu
+- **"Đến Với HLA FreshFarm"**: thêm **section hoàn toàn mới** — thẻ địa chỉ + nút "Xem bản đồ" (bên trái) và Google Maps iframe embed (bên phải), đúng mẫu
+- **"Chúng Tôi Là Ai?"**: thêm **section hoàn toàn mới** — giới thiệu ngắn + lưới 3 icon (🌱 Trân trọng đất / ❤️ Tôn trọng con người / 🌍 Tin vào giá trị dài hạn) + khối trích dẫn kết, đúng mẫu
+- **"Lời Mời Đồng Hành"**: tách thành **section CTA riêng** (`gradient-green`, trước đây chỉ là đoạn text nằm trong cột trái) — thêm dải pill "Nếu bạn:" và **2 nút CTA còn thiếu**: "Gửi lời nhắn ngay" (neo tới `#contact-form`) và "Gọi tư vấn: 0972 726 829" (`tel:`)
+- **Ảnh minh hoạ cho form**: do file thiết kế tham chiếu ảnh không có sẵn (`images/Vetiver.webp`), dùng lại ảnh có sẵn trong thư mục ảnh hiện tại (`Vetiver-nang-luong.jpg`) thay thế
+- Giữ nguyên toàn bộ ID trường form JS cần (`#contactForm`, `#contactWebsiteField`, `#contactName`, `#contactPhone`, `#contactEmail`, `#contactMessage`) và markup toast (`#successMessage`/`#errorMessage`) — không cần sửa `public/static/app.js`
+
+### Thêm mới (Added) — thông báo tự động khi có người liên hệ qua website
+- Thêm 2 hàm mới vào `src/lib/notify.ts`: `sendContactNotificationEmail()` (gửi email qua Resend API) và `sendContactTelegramNotification()` (gửi tin nhắn tới Group Telegram) — tái sử dụng đúng hạ tầng/pattern đã có cho thông báo đơn hàng: đọc cấu hình (Resend API key, email nhận, Telegram Bot Token, Chat ID) từ D1 (`settings`, quản lý qua `/admin/cai-dat`), không throw lỗi (chỉ trả về `{ sent, error? }`) để không làm hỏng luồng lưu liên hệ của khách nếu gửi thất bại
+- Cập nhật `src/routes/contact.ts`: sau khi lưu liên hệ vào D1 (`contact_messages`) thành công, tự động gọi 2 hàm thông báo trên (không chặn response — chỉ log cảnh báo nếu gửi lỗi), giúp Admin và Nhân viên biết ngay khi có người liên hệ qua website mà không cần kiểm tra định kỳ trang quản trị
+
+### Đã kiểm tra (Verified)
+- `npm run build` — thành công, `dist/_worker.js` ~266KB (gzip ~63.1KB)
+- Curl `/contact` — HTTP 200, đủ tất cả marker theo thiết kế mẫu: breadcrumb, dải pill hero, đoạn mở đầu, 3 thẻ "liên hệ về điều gì", section form riêng (`#contact-form`), 3 thẻ liên hệ trực tiếp, section bản đồ + iframe embed, section "Chúng tôi là ai", 2 nút CTA cuối trang
+- Curl ảnh minh hoạ mới dùng cho form (`Vetiver-nang-luong.jpg`) — HTTP 200
+- Test `POST /api/contact` trực tiếp: lưu D1 thành công (`{"success":true}`), gọi thử `sendContactNotificationEmail()` — gửi qua Resend thành công (không có warning log); gọi thử `sendContactTelegramNotification()` — Telegram trả `Unauthorized` do Bot Token đã lưu trong `/admin/cai-dat` không còn hợp lệ (lỗi hạ tầng/cấu hình sẵn có, không liên quan tới code mới — response API vẫn trả `success:true` như thiết kế, không bị chặn)
+- Xoá dữ liệu test khỏi `contact_messages` sau khi kiểm tra xong
+- Curl các trang khác (`/`, `/about`, `/products`, `/video`) — vẫn đều HTTP 200, không bị ảnh hưởng
+
+---
+
 ## [2.5.2] — 2026-07-21
 
 ### Thay đổi (Changed) — đồng bộ giao diện trang `/about` đúng theo file thiết kế mẫu `about.html`

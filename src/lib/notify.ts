@@ -388,3 +388,165 @@ export async function sendTelegramTestMessage(
     return { sent: false, error: err?.message || 'Lỗi không xác định khi gửi tin nhắn test Telegram' }
   }
 }
+
+// ===========================================================================
+// Thông báo LIÊN HỆ (Contact Form) — gửi email qua Resend + Telegram tới
+// Group đã khai báo trong /admin/cai-dat, để Admin/Nhân viên biết ngay khi có
+// người liên hệ qua website. Tái sử dụng đúng pattern/hạ tầng của thông báo
+// đơn hàng phía trên (đọc settings từ D1, không throw lỗi, chỉ trả về
+// { sent, error? } để route gọi không bị chặn nếu gửi thất bại).
+// ===========================================================================
+
+export interface ContactNotificationData {
+  name: string
+  phone?: string | null
+  email?: string | null
+  subject?: string | null
+  message: string
+}
+
+function buildContactEmailHtml(data: ContactNotificationData): string {
+  return `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+      <div style="background: linear-gradient(135deg, #66a530 0%, #4d7d24 100%); padding: 24px; border-radius: 8px 8px 0 0;">
+        <h1 style="color: #fff; margin: 0; font-size: 20px;">📩 Liên hệ mới từ website</h1>
+        <p style="color: #e8f3dc; margin: 4px 0 0; font-size: 14px;">HLA FreshFarm</p>
+      </div>
+      <div style="background: #f9fafb; padding: 24px; border-radius: 0 0 8px 8px;">
+        <table style="width: 100%; border-collapse: collapse;">
+          <tr>
+            <td style="padding: 8px 0; color: #6b7280; font-size: 14px; width: 120px;">Họ và tên</td>
+            <td style="padding: 8px 0; font-weight: 600; color: #111827;">${escapeHtml(data.name)}</td>
+          </tr>
+          ${
+            data.phone
+              ? `<tr>
+            <td style="padding: 8px 0; color: #6b7280; font-size: 14px;">Điện thoại</td>
+            <td style="padding: 8px 0; font-weight: 600; color: #111827;"><a href="tel:${escapeHtml(data.phone)}" style="color:#4d7d24;">${escapeHtml(data.phone)}</a></td>
+          </tr>`
+              : ''
+          }
+          ${
+            data.email
+              ? `<tr>
+            <td style="padding: 8px 0; color: #6b7280; font-size: 14px;">Email</td>
+            <td style="padding: 8px 0; font-weight: 600; color: #111827;"><a href="mailto:${escapeHtml(data.email)}" style="color:#4d7d24;">${escapeHtml(data.email)}</a></td>
+          </tr>`
+              : ''
+          }
+          ${
+            data.subject
+              ? `<tr>
+            <td style="padding: 8px 0; color: #6b7280; font-size: 14px;">Chủ đề</td>
+            <td style="padding: 8px 0; font-weight: 600; color: #111827;">${escapeHtml(data.subject)}</td>
+          </tr>`
+              : ''
+          }
+        </table>
+        <div style="margin-top: 16px; padding-top: 16px; border-top: 1px solid #e5e7eb;">
+          <p style="color: #6b7280; font-size: 14px; margin: 0 0 8px;">Nội dung:</p>
+          <p style="color: #111827; white-space: pre-wrap; line-height: 1.6; margin: 0;">${escapeHtml(data.message)}</p>
+        </div>
+        <p style="margin-top: 24px; font-size: 13px; color: #9ca3af;">
+          👉 Vui lòng phản hồi khách trong vòng 24-48 giờ làm việc.
+        </p>
+      </div>
+    </div>
+  `
+}
+
+function buildContactTelegramMessage(data: ContactNotificationData): string {
+  return (
+    `📩 <b>LIÊN HỆ MỚI TỪ WEBSITE</b>\n\n` +
+    `👤 <b>Họ và tên:</b> ${escapeTelegramHtml(data.name)}\n` +
+    (data.phone ? `📞 <b>Điện thoại:</b> ${escapeTelegramHtml(data.phone)}\n` : '') +
+    (data.email ? `✉️ <b>Email:</b> ${escapeTelegramHtml(data.email)}\n` : '') +
+    (data.subject ? `📝 <b>Chủ đề:</b> ${escapeTelegramHtml(data.subject)}\n` : '') +
+    `\n💬 <b>Nội dung:</b>\n${escapeTelegramHtml(data.message)}\n\n` +
+    `👉 Vào trang quản trị "Liên hệ" để phản hồi.`
+  )
+}
+
+/**
+ * Gửi email thông báo có người liên hệ mới qua website đến địa chỉ đã cấu hình trong settings.
+ * Không throw lỗi — chỉ trả về { sent: boolean, error?: string }, KHÔNG được làm fail luồng
+ * lưu liên hệ của khách.
+ */
+export async function sendContactNotificationEmail(
+  db: D1Database,
+  data: ContactNotificationData
+): Promise<{ sent: boolean; error?: string }> {
+  try {
+    const settings = await getSettings(db)
+    const apiKey = settings.resend_api_key?.trim()
+    const toEmail = settings.notification_email?.trim()
+
+    if (!apiKey || !toEmail) {
+      return { sent: false, error: 'Chưa cấu hình Resend API key hoặc email nhận thông báo (xem /admin/cai-dat)' }
+    }
+
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        from: FROM_ADDRESS,
+        to: [toEmail],
+        subject: `📩 Liên hệ mới từ ${data.name} — HLA FreshFarm`,
+        html: buildContactEmailHtml(data)
+      })
+    })
+
+    if (!res.ok) {
+      const text = await res.text().catch(() => '')
+      return { sent: false, error: `Resend API lỗi (${res.status}): ${text}` }
+    }
+
+    return { sent: true }
+  } catch (err: any) {
+    return { sent: false, error: err?.message || 'Lỗi không xác định khi gửi email liên hệ' }
+  }
+}
+
+/**
+ * Gửi thông báo có người liên hệ mới qua website tới Group Telegram (Admin + Nhân viên)
+ * đã khai báo trong /admin/cai-dat. Không throw lỗi — chỉ trả về { sent, error? }.
+ */
+export async function sendContactTelegramNotification(
+  db: D1Database,
+  data: ContactNotificationData
+): Promise<{ sent: boolean; error?: string }> {
+  try {
+    const settings = await getSettings(db)
+    const botToken = settings.telegram_bot_token?.trim()
+    const chatId = settings.telegram_chat_id?.trim()
+
+    if (!botToken || !chatId) {
+      return { sent: false, error: 'Chưa cấu hình Telegram Bot Token hoặc Chat ID (xem /admin/cai-dat)' }
+    }
+
+    const res = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chat_id: chatId,
+        text: buildContactTelegramMessage(data),
+        parse_mode: 'HTML',
+        disable_web_page_preview: true
+      })
+    })
+
+    const json = await res.json<any>().catch(() => null)
+
+    if (!res.ok || !json?.ok) {
+      const errMsg = json?.description || `Telegram API lỗi (${res.status})`
+      return { sent: false, error: errMsg }
+    }
+
+    return { sent: true }
+  } catch (err: any) {
+    return { sent: false, error: err?.message || 'Lỗi không xác định khi gửi thông báo Telegram liên hệ' }
+  }
+}
