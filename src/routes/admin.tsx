@@ -60,7 +60,13 @@ import {
   toggleProductActive,
   deleteProduct,
   countLowStockProducts,
-  listLowStockProducts
+  listLowStockProducts,
+  listProductsFiltered,
+  getProductsSummary,
+  getCategoryStats,
+  productsToCsv,
+  importProductsFromCsv,
+  type ProductStatus
 } from '../lib/db-products'
 import {
   listStaffUsers,
@@ -424,11 +430,91 @@ adminRoutes.get('/khach-hang/:phone', async (c) => {
 })
 
 // ==================== Products (admin only) ====================
+
+/** Đọc & chuẩn hóa các query param lọc/phân trang dùng chung cho trang danh sách + xuất Excel */
+function parseProductFilters(c: any) {
+  return {
+    categoryId: Number(c.req.query('category_id') || 0) || undefined,
+    status: (String(c.req.query('status') || '').trim() || undefined) as ProductStatus | undefined,
+    priceMin: c.req.query('price_min') ? Number(c.req.query('price_min')) : undefined,
+    priceMax: c.req.query('price_max') ? Number(c.req.query('price_max')) : undefined,
+    query: String(c.req.query('q') || '').trim(),
+    page: Number(c.req.query('page') || 1) || 1,
+    pageSize: Number(c.req.query('page_size') || 10) || 10
+  }
+}
+
 adminRoutes.get('/san-pham', requireAdmin, async (c) => {
   const db = c.env.DB
   const user = c.get('user')!
-  const products = await listAllProducts(db)
-  return c.html(<ProductsAdminPage user={user} products={products} />)
+  const filters = parseProductFilters(c)
+  const importMessage = String(c.req.query('imported') || '').trim()
+
+  const [listResult, categories, summary, categoryStats] = await Promise.all([
+    listProductsFiltered(db, filters),
+    listCategories(db),
+    getProductsSummary(db),
+    getCategoryStats(db)
+  ])
+
+  return c.html(
+    <ProductsAdminPage
+      user={user}
+      products={listResult.products}
+      categories={categories}
+      summary={summary}
+      categoryStats={categoryStats}
+      total={listResult.total}
+      page={listResult.page}
+      pageSize={listResult.pageSize}
+      totalPages={listResult.totalPages}
+      filters={{
+        categoryId: filters.categoryId ? String(filters.categoryId) : '',
+        status: filters.status || '',
+        priceMin: filters.priceMin !== undefined ? String(filters.priceMin) : '',
+        priceMax: filters.priceMax !== undefined ? String(filters.priceMax) : '',
+        query: filters.query
+      }}
+      importMessage={importMessage || null}
+    />
+  )
+})
+
+adminRoutes.get('/san-pham/xuat-file', requireAdmin, async (c) => {
+  const db = c.env.DB
+  const filters = parseProductFilters(c)
+  const listResult = await listProductsFiltered(db, { ...filters, page: 1, pageSize: 100000 })
+
+  const csv = productsToCsv(listResult.products)
+  const dateStr = new Date().toISOString().slice(0, 10)
+  return new Response(csv, {
+    headers: {
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': `attachment; filename="san-pham-hlafreshfarm-${dateStr}.csv"`
+    }
+  })
+})
+
+adminRoutes.post('/san-pham/nhap-file', requireAdmin, async (c) => {
+  const db = c.env.DB
+  const body = await c.req.parseBody()
+  const file = body.file as File | undefined
+
+  if (!file || typeof file === 'string' || file.size === 0) {
+    return c.redirect(`/admin/san-pham?imported=${encodeURIComponent('Vui lòng chọn file CSV hợp lệ để nhập.')}`)
+  }
+
+  const text = await file.text()
+  const results = await importProductsFromCsv(db, text)
+  const okCount = results.filter((r) => r.ok).length
+  const failCount = results.length - okCount
+
+  const message =
+    results.length === 0
+      ? 'File không có dữ liệu hợp lệ để nhập.'
+      : `Đã cập nhật ${okCount} sản phẩm từ file Excel/CSV${failCount > 0 ? `, ${failCount} dòng không khớp SKU hoặc thiếu dữ liệu` : ''}.`
+
+  return c.redirect(`/admin/san-pham?imported=${encodeURIComponent(message)}`)
 })
 
 adminRoutes.get('/san-pham/them', requireAdmin, async (c) => {

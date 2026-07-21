@@ -53,7 +53,13 @@ Dự án bắt đầu là bản **viết lại full-stack** từ website tĩnh g
   - **Trang chi tiết đơn hàng** (`/admin/don-hang/:id`) — xem đầy đủ thông tin + sản phẩm + **cập nhật trạng thái ngay tại trang chi tiết**, có nút gọi điện khách hàng và link tới hồ sơ khách hàng
   - **Xuất Excel/CSV** (`/admin/don-hang/xuat-file`, giữ nguyên bộ lọc, UTF-8 BOM cho Excel hiển thị đúng tiếng Việt)
   - Bộ lọc "Kênh đặt hàng" (Website/Tại quầy) dùng cột `source` có sẵn; trạng thái thanh toán được suy luận từ `payment_method` (khác `cod` = đã thanh toán) — xem chi tiết `CHANGELOG.md`
-- ✅ Quản lý sản phẩm (`/admin/san-pham`, chỉ admin): danh sách, thêm mới, sửa, xoá, **bật/tắt hiển thị** (ẩn khỏi site công khai nhưng không xoá dữ liệu)
+- ✅ **Module Sản phẩm (`/admin/san-pham`, chỉ admin) thiết kế lại hoàn toàn theo ảnh giao diện tham chiếu (v2.5.5)** — phong cách SaaS Admin Dashboard hiện đại, đồng nhất thương hiệu HLA FreshFarm:
+  - **Toolbar**: nút **"Thêm sản phẩm"**, **"Nhập Excel"** (chọn file CSV, tự động submit), **"Xuất Excel"** (giữ nguyên bộ lọc), ô lọc theo danh mục và ô tìm kiếm (tên/SKU)
+  - **5 thẻ KPI** — Tổng sản phẩm, Đang bán, Hết hàng, Sắp hết hàng, Giá trị tồn kho — số liệu thật từ D1 (6 sản phẩm/3 danh mục thật của HLA FreshFarm, không phải 256 sản phẩm/4 danh mục giả như ảnh tham khảo); do sản phẩm không có dữ liệu lịch sử để so sánh theo kỳ (khác Đơn hàng), mỗi thẻ hiện **ghi chú mô tả trung lập thay cho % thay đổi giả** (ví dụ "Còn đủ hàng, đang hiển thị", "Cần nhập hàng ngay")
+  - **Bảng sản phẩm** đủ 8 cột (checkbox, Sản phẩm kèm ảnh + SKU, Danh mục, Giá bán, Tồn kho, Đã bán, Trạng thái, Thao tác) kèm **phân trang thật** — trạng thái suy ra tự động theo quy tắc rõ ràng: **Đang ẩn** (`is_active=0`) → **Hết hàng** (`stock_quantity<=0`) → **Sắp hết** (`stock_quantity<=stock_min`) → còn lại là **Đang bán**
+  - **Sidebar phải 2 thẻ**: **"Bộ lọc"** (danh mục, trạng thái, khoảng giá, tìm kiếm), **"Thống kê danh mục"** — biểu đồ tròn (donut, Chart.js) + chú giải tỉ lệ % sản phẩm theo từng danh mục thật
+  - **Nhập Excel/CSV** (`/admin/san-pham/nhap-file`) — cập nhật **giá gốc/giá bán/tồn kho/tồn kho tối thiểu** cho sản phẩm đã có sẵn, khớp theo **SKU**; dòng SKU không khớp bị báo lỗi rõ ràng, **không tạo sản phẩm mới** từ file nhập (tránh dữ liệu rác/thiếu trường bắt buộc như tên, danh mục, ảnh...)
+  - **Xuất Excel/CSV** (`/admin/san-pham/xuat-file`, giữ nguyên bộ lọc, UTF-8 BOM cho Excel hiển thị đúng tiếng Việt)
 - ✅ **Module Phương thức thanh toán** (`/admin/phuong-thuc-thanh-toan`, chỉ admin — **v2.5.0**): quản lý toàn bộ phương thức thanh toán trực tiếp trên UI, thay cho việc hard-code cố định `COD`/`Chuyển khoản ngân hàng SHB` như trước
   - **Thêm/Sửa/Xoá** phương thức thanh toán: tên, mô tả, icon (Font Awesome), thứ tự hiển thị
   - **Bật/tắt hiển thị (ẩn/hiện)** từng phương thức bằng nút gạt (toggle switch) — phương thức bị ẩn vẫn giữ dữ liệu, chỉ không hiện trên form đặt hàng công khai nữa
@@ -341,7 +347,7 @@ webapp/
 │   │   └── auth.ts               # attachUser, requireAuth, requireAdmin
 │   ├── lib/
 │   │   ├── auth.ts               # hashPassword, verifyPassword, session CRUD, cookie helpers
-│   │   ├── db-products.ts        # Data access: categories/products (CRUD)
+│   │   ├── db-products.ts        # Data access: categories/products (CRUD) + KPI tổng hợp, lọc/phân trang, thống kê danh mục, xuất/nhập CSV — v2.5.5
 │   │   ├── db-orders.ts          # Data access: orders/order_items, dashboard aggregates, order status
 │   │   ├── db-staff.ts           # Data access: admin_users (CRUD tài khoản admin/nhân viên)
 │   │   ├── db-customers.ts       # Data access: khách hàng (suy ra từ orders theo SĐT), phân loại segment, xuất CSV
@@ -360,7 +366,7 @@ webapp/
 │   │   └── admin/
 │   │       ├── Login.tsx / Dashboard.tsx
 │   │       ├── Orders.tsx / OrderDetail.tsx / OrderForm.tsx   # Module Đơn hàng — thiết kế lại v2.5.4
-│   │       ├── ProductsAdmin.tsx / ProductForm.tsx
+│   │       ├── ProductsAdmin.tsx / ProductForm.tsx   # Module Sản phẩm — thiết kế lại v2.5.5
 │   │       ├── Customers.tsx / CustomerDetail.tsx  # Danh sách + hồ sơ khách hàng, xuất CSV
 │   │       ├── Staff.tsx / StaffForm.tsx      # Quản lý tài khoản admin/nhân viên
 │   │       ├── Settings.tsx                   # Cài đặt thông báo đơn hàng (Resend email + Telegram Group)

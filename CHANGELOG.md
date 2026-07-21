@@ -14,6 +14,43 @@ Tất cả các thay đổi đáng chú ý của dự án **HLA FreshFarm** đư
 
 ---
 
+## [2.5.5] — 2026-07-21
+
+### Thay đổi (Changed) — thiết kế lại toàn bộ module "Sản phẩm" trong Admin Dashboard theo ảnh giao diện tham chiếu
+- **Trang danh sách (`/admin/san-pham`) viết lại hoàn toàn** theo bố cục/phong cách ảnh mockup người dùng cung cấp (dạng SaaS Admin Dashboard hiện đại), đồng nhất với thương hiệu HLA FreshFarm (màu xanh lá chủ đạo, bo góc, khoảng cách, typography sẵn có ở `admin.css`, tái dùng trực tiếp các pattern đã xây cho module Đơn hàng ở v2.5.4: `buildQS()`, `admin-side-card`, `status-pill`, `orders-pagination`, `orders-main-grid`/`orders-sidebar`):
+  - **Toolbar**: nút **"Thêm sản phẩm"**, **"Nhập Excel"** (input file ẩn, tự động submit form khi chọn file), **"Xuất Excel"** (giữ nguyên bộ lọc), ô chọn danh mục và ô tìm kiếm tên/SKU
+  - **5 thẻ KPI** (đúng số lượng ảnh mẫu): Tổng sản phẩm, Đang bán, Hết hàng, Sắp hết hàng, Giá trị tồn kho
+  - **Bảng sản phẩm** đúng 8 cột theo mẫu: checkbox chọn dòng, Sản phẩm (ảnh + tên + SKU), Danh mục, Giá bán, Tồn kho, Đã bán, Trạng thái (badge màu theo trạng thái), Thao tác — kèm **phân trang thật**
+  - **Sidebar phải 2 thẻ** đúng bố cục mẫu: **"Bộ lọc"** (danh mục, trạng thái, khoảng giá, tìm kiếm) và **"Thống kê danh mục"** (biểu đồ tròn donut + chú giải tỉ lệ %) — thay cho các thẻ tổng quan doanh thu không liên quan tới sản phẩm trong ảnh mẫu
+- **Nguyên tắc "không dùng dữ liệu giả" tiếp tục được ưu tiên hơn việc bám số liệu lớn trong ảnh mẫu**: toàn bộ 5 số KPI và biểu đồ tròn danh mục đều truy vấn **thật từ D1** tại thời điểm tải trang (6 sản phẩm/3 danh mục thật — Nhang Thơm, Nụ Hương Thảo Mộc, Đặc Sản Quê — không phải 256 sản phẩm/4 danh mục giả như ảnh tham khảo) — đúng yêu cầu "Không sử dụng dữ liệu giả quá xa với ngành hàng của HLA FreshFarm"
+- **Không hiển thị % thay đổi giả trên thẻ KPI (khác thiết kế module Đơn hàng)**: sản phẩm không có dữ liệu lịch sử theo ngày/tháng để tính so sánh kỳ trước (khác đơn hàng có `created_at` theo luồng phát sinh liên tục) — quyết định thiết kế: mỗi thẻ KPI hiện **ghi chú mô tả trung lập** thay cho số % (ví dụ "Toàn bộ danh mục HLA FreshFarm", "Còn đủ hàng, đang hiển thị", "Cần nhập hàng ngay", "Dưới mức tồn kho tối thiểu", "Tính theo giá bán hiện tại") — nối tiếp tinh thần của thẻ "Sản phẩm sắp hết hàng" ở Dashboard chính (không có % tự chế)
+- **Trạng thái sản phẩm được chuẩn hoá thành 4 mức rõ ràng** (kiểu `ProductStatus`): **Đang ẩn** (`is_active=0`, bất kể tồn kho) → **Hết hàng** (`is_active=1` và `stock_quantity<=0`) → **Sắp hết** (`is_active=1` và `stock_quantity<=stock_min`) → còn lại là **Đang bán** — thay cho quy tắc 3 mức tồn kho đơn giản (Sắp hết/Thấp/Đủ hàng) ở Dashboard chính
+- **Sidebar/Header dùng chung (`AdminLayout.tsx`) giữ nguyên không đổi**, các mục menu chỉ có trong ảnh mẫu (Danh mục, Kho hàng, Báo cáo, Khuyến mãi, Đánh giá) **không được thêm vào** — đúng phạm vi yêu cầu chỉ thiết kế lại module "Sản phẩm", theo đúng tiền lệ đã áp dụng cho module Đơn hàng ở v2.5.4
+
+### Thêm mới (Added)
+- **Nhập Excel/CSV cập nhật giá & tồn kho** (`POST /admin/san-pham/nhap-file`, nhận file qua `c.req.parseBody()` multipart) — **tính năng nhập file đầu tiên trong codebase**: đọc file CSV (có hỗ trợ giá trị có dấu ngoặc kép chứa dấu phẩy), khớp từng dòng theo **SKU**, cập nhật `price_original`/`price_sale`/`stock_quantity`/`stock_min` cho sản phẩm **đã tồn tại**; dòng SKU không khớp trong hệ thống bị báo lỗi rõ ràng theo từng dòng, **không tạo sản phẩm mới** từ file nhập (tránh dữ liệu rác thiếu trường bắt buộc như tên/danh mục/ảnh) — kết quả nhập (số dòng thành công/lỗi) hiển thị dạng banner thông báo trên trang danh sách sau khi redirect
+- **Xuất Excel/CSV sản phẩm** (`/admin/san-pham/xuat-file`, giữ nguyên bộ lọc đang áp dụng) — file CSV có UTF-8 BOM để Excel hiển thị đúng dấu tiếng Việt, gồm: SKU, Tên sản phẩm, Danh mục, Giá gốc, Giá bán, Đơn vị, Tồn kho, Tồn kho tối thiểu, Đã bán, Trạng thái
+- **Hàm mới trong `src/lib/db-products.ts`**: `getProductStatus()` + type `ProductStatus` (4 mức trạng thái, dùng chung TS và biểu thức SQL `STATUS_CASE_SQL`), `getProductsSummary()` (5 số KPI thật từ D1), `getCategoryStats()` (số lượng + tỉ lệ % sản phẩm theo từng danh mục, phục vụ biểu đồ tròn), `getSoldQuantityBySku()` (tổng số lượng đã bán theo SKU, tính từ `order_items` loại trừ đơn đã hủy), `listProductsFiltered()` (lọc theo danh mục/trạng thái/khoảng giá/tên-SKU + phân trang), `productsToCsv()`, `importProductsFromCsv()` (parser CSV tự viết, xử lý giá trị có dấu ngoặc kép)
+- **Biểu đồ tròn (donut) danh mục sản phẩm** — biểu đồ donut đầu tiên trong codebase (Dashboard chính dùng biểu đồ đường/line cho doanh thu 7 ngày), dùng Chart.js (`cutout: 68%`) kèm **chú giải HTML tự vẽ** (không dùng legend mặc định của Chart.js) để khớp đúng phong cách ảnh mẫu
+- **CSS mới trong `admin.css`**: `.products-toolbar*`, `.products-kpi-grid` (5 cột, responsive về 3 cột ở Tablet và 2 cột ở Mobile), `.status-pill.product-status-*` (4 màu theo trạng thái), `.price-range-row`, `.category-donut-wrap`, `.category-legend*` — kèm responsive đầy đủ cho Tablet (≤1100px) và Mobile (≤768px)
+
+### Thay đổi hành vi (Behavior change)
+- `GET /admin/san-pham` nay nhận thêm các query filter (`category_id`, `status`, `price_min`, `price_max`, `q`, `page`, `page_size`) và trả về danh sách đã lọc + phân trang thay vì luôn hiển thị toàn bộ sản phẩm không lọc như trước
+- Route `/admin/san-pham/them`, `/admin/san-pham/:id/sua`, `/admin/san-pham/:id/an-hien`, `/admin/san-pham/:id/xoa` và hàm `parseProductForm()` **giữ nguyên không đổi** — Phase 6 chỉ tập trung vào trang danh sách/dashboard theo đúng phạm vi ảnh tham chiếu, không đổi luồng thêm/sửa/xoá sản phẩm hiện có
+
+### Đã kiểm tra (Verified)
+- `npm run build` — thành công, `dist/_worker.js` 309.41 kB (gzip 73.02 kB)
+- Curl (đăng nhập admin): `/admin/san-pham` — HTTP 200, đủ marker giao diện mới (5 thẻ KPI, toolbar, bảng đúng 8 cột, 2 thẻ sidebar); giá trị KPI khớp đúng dữ liệu D1 thật (`Tổng=6, Đang bán=2, Hết hàng=0, Sắp hết=4, Giá trị tồn kho=24.190.000đ`); tỉ lệ danh mục khớp đúng (Nhang Thơm 16.7%, Nụ Hương Thảo Mộc 50%, Đặc Sản Quê 33.3%)
+- Curl: lọc theo `category_id`, `status`, `q`, `price_min`/`price_max`, `page`/`page_size` — đều trả đúng kết quả đã lọc/phân trang khớp dữ liệu D1
+- Curl: `GET /admin/san-pham/xuat-file` — trả CSV đúng `Content-Type`, BOM, đúng dữ liệu, giữ nguyên bộ lọc
+- Curl: `POST /admin/san-pham/nhap-file` (file test có 1 SKU thật + 1 SKU giả) — cập nhật đúng giá/tồn kho cho SKU thật (xác nhận qua D1 `SELECT`), báo lỗi rõ ràng cho SKU giả không khớp; đã khôi phục lại dữ liệu test về giá trị gốc sau khi kiểm tra (xác nhận qua D1 `SELECT`)
+- Curl: `POST /admin/san-pham/:id/an-hien` (bật/tắt hiển thị) — đổi đúng trạng thái sang "Đang ẩn" rồi khôi phục lại "Đang bán", xác nhận qua D1 `SELECT`
+- Curl: `GET /admin/san-pham/them` và `GET /admin/san-pham/:id/sua` — vẫn HTTP 200, không bị ảnh hưởng bởi thay đổi ở trang danh sách
+- Regression: toàn bộ trang admin khác (`/admin`, `/admin/don-hang`, `/admin/khach-hang`, `/admin/phuong-thuc-thanh-toan`, `/admin/nhan-vien`, `/admin/cai-dat`) và trang công khai (`/`, `/products`, `/about`, `/contact`, trang chi tiết sản phẩm) — vẫn đều HTTP 200, không có regression
+- `pm2 logs --nostream` — không có lỗi mới phát sinh (chỉ có warning Telegram Unauthorized đã biết từ trước, không liên quan module này)
+
+---
+
 ## [2.5.4] — 2026-07-21
 
 ### Thay đổi (Changed) — thiết kế lại toàn bộ module "Đơn hàng" trong Admin Dashboard theo ảnh giao diện tham chiếu
