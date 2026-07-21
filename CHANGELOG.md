@@ -14,6 +14,28 @@ Tất cả các thay đổi đáng chú ý của dự án **HLA FreshFarm** đư
 
 ---
 
+## [2.5.2] — 2026-07-21
+
+### Thay đổi (Changed) — đồng bộ giao diện trang `/about` đúng theo file thiết kế mẫu `about.html`
+- **Hero + Đoạn mở đầu**: gộp 2 khối riêng biệt (hero nền tối + section intro nền trắng) thành **1 khối duy nhất** nền sáng (`bg-gradient-to-br from-amber-50 to-green-50`), badge chữ không icon, `h1` lớn hơn (`text-4xl md:text-6xl`), toàn bộ đoạn giới thiệu ("Quê hương chúng tôi...") nằm ngay trong hero, đúng thiết kế mẫu
+- **6 chặng hành trình (Journey Steps)**: chuyển từ layout 1 cột chỉ có chữ sang **layout 2 cột ảnh + chữ xen kẽ** (`grid md:grid-cols-2` với `order-1`/`order-2`), mỗi chặng có nền đúng theo mẫu (trắng/beige/trắng/gradient-xanh toàn màn hình/beige/trắng) thay cho kiểu xen kẽ `bg-gray-50`/`bg-white` đơn giản trước đây; thêm `<h3 class="italic">` tiêu đề phụ cho các chặng có (Trưởng thành, Tư duy, Quê hương, Hy vọng); chặng "Du Lịch & Học Hỏi Quốc Tế" thêm khối thẻ trắng bo góc với danh sách check xanh (`fa-check-circle`) đúng mẫu
+- **Ảnh minh hoạ mới cho các chặng còn thiếu ảnh**: do file thiết kế tham chiếu tới 3 ảnh không có sẵn trong thư mục ảnh hiện tại (`hla.webp`, `hla1.webp`, `Co-Vetiver.webp`), đã thay bằng: ảnh Creative Commons mới tìm qua `image_search` cho 2 chặng "Khởi Nguồn" (`hoc-tap-dai-hoc.jpg`) và "Trưởng Thành" (`do-thi-lon-lam-viec.jpg`); dùng lại ảnh có sẵn `Re-vetiver.webp` cho chặng "Cây Vetiver"; các chặng "Tư Duy" và "Quê Hương" dùng lại đúng ảnh có sẵn (`hla2.webp`, `qb.webp`) như file mẫu
+- **Video section**: đổi nền tối (`bg-gray-900`, chữ trắng) sang nền sáng (`bg-gray-50`, chữ `text-gray-800`/`text-gray-600`) đúng mẫu
+- **Dòng thời gian (Timeline)**: đổi nền từ `bg-white` sang `beige-bg`; mục "Triết Lý Cốt Lõi" thêm khối thẻ trắng "3 KHÔNG" với icon đỏ (`fa-times-circle`) đúng mẫu, thay cho đoạn text đơn giản trước đây
+- **Tầm nhìn tương lai (Vision)**: thêm lưới 3 thẻ icon (`fa-seedling`/`fa-users`/`fa-globe-asia`, nền trắng mờ `bg-opacity-10 backdrop-blur`) minh hoạ 3 định hướng, thay cho danh sách chữ đơn giản trước đây
+- **Thông điệp kết (Final Message)**: tách thành **1 section riêng hoàn toàn mới** (trước đây bị gộp nhầm vào cuối section Tầm nhìn) — nền `bg-gradient-to-br from-green-50 to-amber-50`, khối thẻ trắng lớn bo góc với icon dấu ngoặc kép lớn (`fa-quote-left`/`fa-quote-right`) đúng mẫu
+- **Khối CTA cuối trang**: đổi nền từ `gradient-green` sang `bg-white` (chữ tối), **thêm 2 nút CTA còn thiếu**: "Đặt Hàng Ngay" (trỏ tới `/products`, có hiệu ứng `cta-pulse`) và "Gọi Tư Vấn: 0972 726 829" (`tel:`), đổi icon hàng tiện ích từ `fa-truck`/`fa-undo`/`fa-award` sang đúng `fa-shipping-fast`/`fa-undo-alt`/`fa-certificate` màu xanh `#66a530` theo mẫu
+- Sửa nhẹ CSS `.timeline-item`/`.timeline-dot` trong `public/static/styles.css` cho khớp giá trị chính xác của file mẫu (`border-left: 2px`, `.timeline-dot` dùng `rem` thay `px`)
+
+### Đã kiểm tra (Verified)
+- `npm run build` — thành công, `dist/_worker.js` ~250.6KB (gzip ~59.7KB)
+- Curl `/about` — HTTP 200, đủ tất cả các marker theo thiết kế mẫu: hero gộp, 2 ảnh mới, ảnh tái sử dụng, icon check-xanh, icon X-đỏ + "3 KHÔNG", 3 icon Tầm nhìn, section Thông điệp kết (quote-left/quote-right), 2 nút CTA, đúng icon hàng tiện ích
+- Curl các ảnh mới/ảnh dùng lại trên `/about` (`hoc-tap-dai-hoc.jpg`, `do-thi-lon-lam-viec.jpg`, `hla2.webp`, `Re-vetiver.webp`, `qb.webp`) — đều HTTP 200
+- Curl các trang khác (`/`, `/products`, `/contact`, `/video`) — vẫn đều HTTP 200, không bị ảnh hưởng
+- Kiểm tra `public/static/styles.css` sau build — giá trị `.timeline-item`/`.timeline-dot` đã cập nhật đúng theo mẫu
+
+---
+
 ## [2.5.1] — 2026-07-21
 
 ### Thay đổi (Changed) — đồng bộ giao diện trang `/products` đúng theo file thiết kế mẫu `products.html`

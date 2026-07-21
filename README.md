@@ -22,6 +22,7 @@ Dự án bắt đầu là bản **viết lại full-stack** từ website tĩnh g
 - ✅ Menu điều hướng sản phẩm (header) cũng lấy động từ D1 (`navProducts`)
 - ✅ SEO, responsive, mobile menu — không đổi
 - ✅ **Giao diện trang `/products` đồng bộ chính xác theo file thiết kế mẫu `products.html` (v2.5.1)**: badge/icon riêng theo từng sản phẩm, hero có ảnh nền + overlay + 2 nút CTA, bộ lọc danh mục có icon, mỗi thẻ sản phẩm có 2 nút "Chi tiết"/"Mua ngay", khối CTA cuối trang có nút "ĐẶT HÀNG NGAY", nút giỏ hàng chuyển vào Header (hiển thị trên toàn site) — xem chi tiết `CHANGELOG.md`
+- ✅ **Giao diện trang `/about` đồng bộ chính xác theo file thiết kế mẫu `about.html` (v2.5.2)**: hero gộp với đoạn mở đầu, 6 chặng hành trình dạng ảnh + chữ 2 cột xen kẽ, khối "3 KHÔNG" ở dòng thời gian, lưới 3 icon Tầm nhìn, section Thông điệp kết riêng, khối CTA cuối trang có 2 nút "Đặt Hàng Ngay"/"Gọi Tư Vấn" — xem chi tiết `CHANGELOG.md`
 
 ### Giỏ hàng & Đặt hàng (khách/guest — không cần đăng nhập)
 - ✅ Giỏ hàng lưu tại `localStorage` (`hla_cart`), badge số lượng nổi trên toàn site
