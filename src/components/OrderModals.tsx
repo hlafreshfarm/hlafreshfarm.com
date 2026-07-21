@@ -12,15 +12,7 @@ interface OrderModalsProps {
 export const OrderModals: FC<OrderModalsProps> = ({ paymentMethods }) => {
   return (
     <>
-      {/* Floating cart button */}
-      <button
-        onclick="openCartModal()"
-        class="fixed bottom-6 right-6 z-30 gradient-green text-white w-16 h-16 rounded-full shadow-2xl flex items-center justify-center hover:scale-110 transition"
-        aria-label="Giỏ hàng"
-      >
-        <i class="fas fa-shopping-cart text-2xl"></i>
-        <span id="cartBadge" class="absolute -top-2 -right-2 bg-red-500 text-white text-xs w-6 h-6 rounded-full flex items-center justify-center" style="display:none;">0</span>
-      </button>
+      {/* Giỏ hàng: nút mở giỏ hàng đã chuyển vào Header (#cartBtn) theo đúng thiết kế mẫu products.html */}
 
       {/* Cart Modal */}
       <div id="cartModal" class="modal">

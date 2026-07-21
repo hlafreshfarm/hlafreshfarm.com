@@ -14,6 +14,27 @@ Tất cả các thay đổi đáng chú ý của dự án **HLA FreshFarm** đư
 
 ---
 
+## [2.5.1] — 2026-07-21
+
+### Thay đổi (Changed) — đồng bộ giao diện trang `/products` đúng theo file thiết kế mẫu `products.html`
+- **Badge sản phẩm**: sửa lỗi hard-code `gradient-green` cho mọi sản phẩm → mỗi sản phẩm hiện đúng màu gradient badge riêng theo `theme` (`gradient-green`/`gradient-nu`/`gradient-herbal`/`gradient-incense`/`gradient-orange`/`gradient-khoai`) và có icon Font Awesome kèm badge, khớp thiết kế mẫu
+- **Icon tiêu đề sản phẩm**: thêm icon Font Awesome (màu theo theme) trước tên mỗi sản phẩm trong thẻ `product-title`, dùng lại cột `icon` đã có sẵn trong D1 (trước đây chỉ dùng cho menu điều hướng)
+- **Màu icon thẻ đặc điểm** (`feature-tag`): đổi từ hard-code màu xanh sang đúng theo theme từng sản phẩm (xanh/vàng/cam)
+- **Hero section trang `/products`**: đổi từ hero chữ đơn giản (`gradient-bg`) sang hero có ảnh nền (`/static/images/qb.webp`) + lớp phủ gradient `.hero-overlay` + 2 nút CTA ("Khám Phá Sản Phẩm" neo tới `#sanpham`, nút gọi điện tư vấn), đúng theo thiết kế mẫu
+- **Bộ lọc danh mục**: thêm icon Font Awesome cho từng nút lọc (Tất cả/Nhang Thơm/Nụ Hương Thảo Mộc/Đặc Sản Quê)
+- **Hàng nút hành động mỗi thẻ sản phẩm**: thêm nút "Mua ngay" (`btn-buy-now`, mở nhanh modal đặt hàng cho riêng sản phẩm đó qua `openQuickOrderModal()` đã có sẵn) đặt cạnh nút "Chi tiết" (`btn-detail`), thay cho chỉ có 1 nút "Xem Chi Tiết" full-width trước đây
+- **Khối CTA cuối trang**: thêm nút lớn "ĐẶT HÀNG NGAY" (trỏ tới `/contact`) cạnh nút gọi điện, đặt phía trên hàng 3 icon tiện ích, đúng theo thiết kế mẫu
+- **Nút giỏ hàng**: chuyển từ nút nổi cố định góc dưới-phải (`fixed bottom-6 right-6`, chỉ có ở trang `/products`) sang nút trong Header (`#cartBtn`, cạnh nút điện thoại) — hiển thị **trên mọi trang** của site, đúng vị trí/hành vi theo thiết kế mẫu; badge số lượng (`#cartBadge`) đi theo nút, không đổi logic JS (`app.js` giữ nguyên, chỉ đổi vị trí markup)
+- Thêm CSS còn thiếu so với thiết kế mẫu vào `public/static/styles.css`: `.product-actions`, `.product-actions .btn-detail`, `.product-actions .btn-buy-now` (nút cam gradient "Mua ngay")
+
+### Đã kiểm tra (Verified)
+- `npm run build` — thành công, `dist/_worker.js` ~243KB (gzip ~58.6KB)
+- Curl toàn bộ trang chính (`/`, `/products`, `/products/nhang-vetiver`, `/about`, `/contact`, `/video`) — đều HTTP 200, đúng 1 `#cartBtn` + 1 `#cartBadge` mỗi trang (không trùng id)
+- Kiểm tra HTML render `/products`: đủ 6 màu badge gradient khác nhau, đủ 6 icon tiêu đề sản phẩm đúng theme, hero có `hero-overlay`, đủ nút "ĐẶT HÀNG NGAY", đủ 6 hàng nút "Chi tiết"/"Mua ngay"
+- Kiểm tra console trình duyệt (Playwright) trên `/products` — không có lỗi JavaScript runtime (chỉ có warning quen thuộc về Tailwind CDN)
+
+---
+
 ## [2.5.0] — 2026-07-21
 
 ### Thêm mới (Added)

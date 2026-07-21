@@ -133,13 +133,25 @@ const Header: FC<{ activePath: string; navProducts: NavProduct[] }> = ({ activeP
           </a>
         </nav>
 
-        <a href={SITE_PHONE_LINK} class="hidden md:block bg-white text-green-700 px-4 py-2 rounded-full font-bold text-sm hover:bg-gray-100 transition">
-          <i class="fas fa-phone-alt mr-2"></i>{SITE_PHONE}
-        </a>
+        <div class="flex items-center">
+          <button
+            id="cartBtn"
+            onclick="openCartModal()"
+            class="relative bg-white text-green-700 px-4 py-2 rounded-full font-semibold hover:opacity-90 transition mr-4"
+            aria-label="Giỏ hàng"
+          >
+            <i class="fas fa-shopping-cart mr-1"></i>
+            <span id="cartBadge" class="absolute -top-2 -right-2 bg-red-500 text-white text-xs rounded-full w-6 h-6 flex items-center justify-center font-bold" style="display:none;">0</span>
+          </button>
 
-        <button id="mobile-menu-btn" class="md:hidden text-white text-2xl focus:outline-none" aria-label="Mở menu">
-          <i class="fas fa-bars"></i>
-        </button>
+          <a href={SITE_PHONE_LINK} class="hidden md:block bg-white text-green-700 px-4 py-2 rounded-full font-bold text-sm hover:bg-gray-100 transition">
+            <i class="fas fa-phone-alt mr-2"></i>{SITE_PHONE}
+          </a>
+
+          <button id="mobile-menu-btn" class="md:hidden text-white text-2xl focus:outline-none ml-4" aria-label="Mở menu">
+            <i class="fas fa-bars"></i>
+          </button>
+        </div>
       </div>
 
       <div id="mobile-menu" class="hidden md:hidden bg-gray-800 mt-3 pb-4">

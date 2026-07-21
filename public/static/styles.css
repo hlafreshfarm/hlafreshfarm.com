@@ -197,6 +197,45 @@ body {
 .theme-khoaideoqb .price-sale { color: #d97706; }
 .theme-khoaideoqb .btn-order-now, .theme-khoaideoqb .btn-view-detail, .theme-khoaideoqb .btn-add-cart { background: linear-gradient(135deg, #f59e0b, #d97706); }
 
+/* Product card actions row: Chi tiết + Mua ngay (horizontal) */
+.product-actions { display: flex; gap: 0.5rem; }
+.product-actions .btn-detail {
+  flex: 1;
+  padding: 0.75rem 1rem;
+  font-size: 0.875rem;
+  white-space: nowrap;
+  border: 2px solid #e5e7eb;
+  background: white;
+  color: #374151;
+  border-radius: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  text-align: center;
+  text-decoration: none;
+  display: inline-block;
+}
+.product-actions .btn-detail:hover { border-color: #66a530; color: #66a530; transform: translateY(-2px); }
+.product-actions .btn-buy-now {
+  flex: 1;
+  padding: 0.75rem 1rem;
+  border-radius: 0.75rem;
+  font-weight: 600;
+  font-size: 0.875rem;
+  color: white;
+  transition: all 0.3s ease;
+  background: linear-gradient(135deg, #ff6b35 0%, #f7931e 100%);
+  box-shadow: 0 2px 8px rgba(255, 107, 53, 0.3);
+  border: none;
+  cursor: pointer;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+}
+.product-actions .btn-buy-now:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(255, 107, 53, 0.4); }
+
 /* Category filter buttons */
 .category-filter { display: flex; flex-wrap: wrap; gap: 1rem; justify-content: center; margin-bottom: 3rem; }
 .filter-btn {
