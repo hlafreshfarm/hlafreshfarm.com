@@ -19,6 +19,7 @@ import { authRoutes } from './routes/auth'
 import { adminRoutes } from './routes/admin'
 import { attachUser } from './middleware/auth'
 import { listActiveProducts, listCategories, getActiveProductBySlug, type Product } from './lib/db-products'
+import { listActivePaymentMethods, getPaymentMethodByCode, type PaymentMethod } from './lib/db-payment-methods'
 import type { NavProduct } from './components/Layout'
 import type { AdminUser } from './lib/auth'
 
@@ -64,11 +65,18 @@ app.get('/products', async (c) => {
   const db = c.env.DB
   let products: Product[] = []
   let categories: Awaited<ReturnType<typeof listCategories>> = []
+  let paymentMethods: PaymentMethod[] = []
   if (db) {
-    ;[products, categories] = await Promise.all([listActiveProducts(db), listCategories(db)])
+    ;[products, categories, paymentMethods] = await Promise.all([
+      listActiveProducts(db),
+      listCategories(db),
+      listActivePaymentMethods(db)
+    ])
   }
   const navProducts = products.map((p) => ({ slug: p.slug, name: p.name, icon: p.icon }))
-  return c.html(<Products products={products} categories={categories} navProducts={navProducts} />)
+  return c.html(
+    <Products products={products} categories={categories} navProducts={navProducts} paymentMethods={paymentMethods} />
+  )
 })
 
 app.get('/contact', async (c) => {
@@ -89,24 +97,46 @@ app.get('/chinh-sach-bao-mat', async (c) => {
 app.get('/thanks', async (c) => {
   const orderId = c.req.query('order_id')
   const paymentMethod = c.req.query('payment_method')
-  const navProducts = await getNavProducts(c.env.DB)
-  return c.html(<Thanks orderId={orderId} paymentMethod={paymentMethod} navProducts={navProducts} />)
+  const db = c.env.DB as D1Database | undefined
+  const navProducts = await getNavProducts(db)
+  let bankInfo: { bank_name: string; bank_account_number: string; bank_account_holder: string } | null = null
+  if (db && paymentMethod) {
+    try {
+      const method = await getPaymentMethodByCode(db, paymentMethod)
+      if (method && method.show_bank_info && method.bank_name && method.bank_account_number && method.bank_account_holder) {
+        bankInfo = {
+          bank_name: method.bank_name,
+          bank_account_number: method.bank_account_number,
+          bank_account_holder: method.bank_account_holder
+        }
+      }
+    } catch {
+      bankInfo = null
+    }
+  }
+  return c.html(
+    <Thanks orderId={orderId} paymentMethod={paymentMethod} navProducts={navProducts} bankInfo={bankInfo} />
+  )
 })
 
 // Product detail pages — fetch sản phẩm từ D1, trả 404 nếu không tồn tại hoặc đang ẩn
 async function renderProductPage(
   c: any,
   slug: string,
-  Page: (props: { product: Product; navProducts?: NavProduct[] }) => any
+  Page: (props: { product: Product; navProducts?: NavProduct[]; paymentMethods?: PaymentMethod[] }) => any
 ) {
   const db = c.env.DB as D1Database | undefined
   if (!db) return c.notFound()
 
-  const [product, navProductsRaw] = await Promise.all([getActiveProductBySlug(db, slug), listActiveProducts(db)])
+  const [product, navProductsRaw, paymentMethods] = await Promise.all([
+    getActiveProductBySlug(db, slug),
+    listActiveProducts(db),
+    listActivePaymentMethods(db)
+  ])
   if (!product) return c.notFound()
 
   const navProducts = navProductsRaw.map((p) => ({ slug: p.slug, name: p.name, icon: p.icon }))
-  return c.html(<Page product={product} navProducts={navProducts} />)
+  return c.html(<Page product={product} navProducts={navProducts} paymentMethods={paymentMethods} />)
 }
 
 app.get('/products/nhang-vetiver', (c) => renderProductPage(c, 'nhang-vetiver', NhangVetiverPage))

@@ -1,15 +1,17 @@
 import type { FC } from 'hono/jsx'
 import { Layout } from '../../components/Layout'
 import type { NavProduct } from '../../components/Layout'
+import type { PaymentMethod } from '../../lib/db-payment-methods'
 import type { Product } from '../../lib/db-products'
 import { QuickOrderButton, PriceBlock, ProductToastAndSpinner, QuickOrderFormModal } from '../../components/ProductDetailParts'
 
 interface PageProps {
   product: Product
   navProducts?: NavProduct[]
+  paymentMethods?: PaymentMethod[]
 }
 
-export const HongTreoGioPage: FC<PageProps> = ({ product: p, navProducts = [] }) => {
+export const HongTreoGioPage: FC<PageProps> = ({ product: p, navProducts = [], paymentMethods = [] }) => {
   return (
     <Layout
       title="Hồng Treo Gió Đà Lạt - Quà Tết Cao Cấp | HLA FreshFarm"
@@ -141,7 +143,7 @@ export const HongTreoGioPage: FC<PageProps> = ({ product: p, navProducts = [] })
       </section>
 
       <ProductToastAndSpinner />
-      <QuickOrderFormModal />
+      <QuickOrderFormModal paymentMethods={paymentMethods} />
     </Layout>
   )
 }

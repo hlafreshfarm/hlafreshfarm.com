@@ -10,6 +10,8 @@ import { StaffFormPage } from '../pages/admin/StaffForm'
 import { SettingsPage } from '../pages/admin/Settings'
 import { CustomersPage } from '../pages/admin/Customers'
 import { CustomerDetailPage } from '../pages/admin/CustomerDetail'
+import { PaymentMethodsPage } from '../pages/admin/PaymentMethods'
+import { PaymentMethodFormPage } from '../pages/admin/PaymentMethodForm'
 import {
   listOrders,
   listOrdersByPhone,
@@ -59,6 +61,16 @@ import {
 } from '../lib/db-staff'
 import { getSettings, setSetting } from '../lib/db-settings'
 import { sendOrderNotificationEmail, sendTelegramTestMessage } from '../lib/notify'
+import {
+  listAllPaymentMethods,
+  getPaymentMethodById,
+  countActivePaymentMethods,
+  createPaymentMethod,
+  updatePaymentMethod,
+  togglePaymentMethodActive,
+  deletePaymentMethod,
+  slugifyCode
+} from '../lib/db-payment-methods'
 
 export const adminRoutes = new Hono<{ Bindings: Bindings; Variables: Variables }>()
 
@@ -119,7 +131,7 @@ adminRoutes.get('/', async (c) => {
 adminRoutes.get('/don-hang', async (c) => {
   const db = c.env.DB
   const user = c.get('user')!
-  const orders = await listOrders(db, 100)
+  const [orders, allMethods] = await Promise.all([listOrders(db, 100), listAllPaymentMethods(db)])
 
   const itemsByOrderId: Record<number, any[]> = {}
   await Promise.all(
@@ -128,7 +140,12 @@ adminRoutes.get('/don-hang', async (c) => {
     })
   )
 
-  return c.html(<OrdersPage user={user} orders={orders} itemsByOrderId={itemsByOrderId} />)
+  // Nhãn phương thức thanh toán lấy trực tiếp từ D1 (kể cả phương thức đã bị ẩn), giúp đơn hàng
+  // cũ vẫn hiển thị đúng tên dù Admin đã tắt hiển thị phương thức đó trên trang đặt hàng.
+  const paymentLabels: Record<string, string> = {}
+  allMethods.forEach((m) => { paymentLabels[m.code] = m.name })
+
+  return c.html(<OrdersPage user={user} orders={orders} itemsByOrderId={itemsByOrderId} paymentLabels={paymentLabels} />)
 })
 
 adminRoutes.post('/don-hang/:id/trang-thai', async (c) => {
@@ -231,10 +248,17 @@ adminRoutes.get('/khach-hang/:phone', async (c) => {
   const db = c.env.DB
   const user = c.get('user')!
   const phone = decodeURIComponent(c.req.param('phone'))
-  const [customer, orders] = await Promise.all([getCustomerByPhone(db, phone), listOrdersByPhone(db, phone)])
+  const [customer, orders, allMethods] = await Promise.all([
+    getCustomerByPhone(db, phone),
+    listOrdersByPhone(db, phone),
+    listAllPaymentMethods(db)
+  ])
   if (!customer) return c.text('Không tìm thấy khách hàng', 404)
 
-  return c.html(<CustomerDetailPage user={user} customer={customer} orders={orders} />)
+  const paymentLabels: Record<string, string> = {}
+  allMethods.forEach((m) => { paymentLabels[m.code] = m.name })
+
+  return c.html(<CustomerDetailPage user={user} customer={customer} orders={orders} paymentLabels={paymentLabels} />)
 })
 
 // ==================== Products (admin only) ====================
@@ -316,6 +340,109 @@ adminRoutes.post('/san-pham/:id/xoa', requireAdmin, async (c) => {
   const id = Number(c.req.param('id'))
   await deleteProduct(db, id)
   return c.redirect('/admin/san-pham')
+})
+
+// ==================== Phương thức thanh toán (admin only) ====================
+adminRoutes.get('/phuong-thuc-thanh-toan', requireAdmin, async (c) => {
+  const db = c.env.DB
+  const user = c.get('user')!
+  const methods = await listAllPaymentMethods(db)
+  return c.html(<PaymentMethodsPage user={user} methods={methods} />)
+})
+
+adminRoutes.get('/phuong-thuc-thanh-toan/them', requireAdmin, async (c) => {
+  const user = c.get('user')!
+  return c.html(<PaymentMethodFormPage user={user} />)
+})
+
+adminRoutes.post('/phuong-thuc-thanh-toan/them', requireAdmin, async (c) => {
+  const db = c.env.DB
+  const user = c.get('user')!
+  const body = await c.req.parseBody()
+
+  try {
+    const input = await parseNewPaymentMethodForm(db, body)
+    await createPaymentMethod(db, input)
+    return c.redirect('/admin/phuong-thuc-thanh-toan')
+  } catch (err: any) {
+    return c.html(
+      <PaymentMethodFormPage user={user} error={err?.message || 'Có lỗi xảy ra khi tạo phương thức thanh toán.'} />
+    )
+  }
+})
+
+adminRoutes.get('/phuong-thuc-thanh-toan/:id/sua', requireAdmin, async (c) => {
+  const db = c.env.DB
+  const user = c.get('user')!
+  const id = Number(c.req.param('id'))
+  const method = await getPaymentMethodById(db, id)
+  if (!method) return c.text('Không tìm thấy phương thức thanh toán', 404)
+  return c.html(<PaymentMethodFormPage user={user} method={method} />)
+})
+
+adminRoutes.post('/phuong-thuc-thanh-toan/:id/sua', requireAdmin, async (c) => {
+  const db = c.env.DB
+  const user = c.get('user')!
+  const id = Number(c.req.param('id'))
+  const body = await c.req.parseBody()
+
+  try {
+    const input = parsePaymentMethodEditForm(body)
+    await updatePaymentMethod(db, id, input)
+    return c.redirect('/admin/phuong-thuc-thanh-toan')
+  } catch (err: any) {
+    const method = await getPaymentMethodById(db, id)
+    return c.html(
+      <PaymentMethodFormPage
+        user={user}
+        method={method}
+        error={err?.message || 'Có lỗi xảy ra khi lưu phương thức thanh toán.'}
+      />
+    )
+  }
+})
+
+adminRoutes.post('/phuong-thuc-thanh-toan/:id/an-hien', requireAdmin, async (c) => {
+  const db = c.env.DB
+  const id = Number(c.req.param('id'))
+  const method = await getPaymentMethodById(db, id)
+  if (!method) return c.text('Không tìm thấy phương thức thanh toán', 404)
+
+  // Chặn ẩn phương thức đang hoạt động nếu đó là phương thức cuối cùng còn hiển thị cho khách
+  if (method.is_active) {
+    const activeCount = await countActivePaymentMethods(db)
+    if (activeCount <= 1) {
+      const methods = await listAllPaymentMethods(db)
+      const user = c.get('user')!
+      return c.html(
+        <PaymentMethodsPage user={user} methods={methods} error="Không thể ẩn phương thức thanh toán cuối cùng đang hoạt động. Vui lòng bật ít nhất 1 phương thức khác trước." />
+      )
+    }
+  }
+
+  await togglePaymentMethodActive(db, id, !method.is_active)
+  return c.redirect('/admin/phuong-thuc-thanh-toan')
+})
+
+adminRoutes.post('/phuong-thuc-thanh-toan/:id/xoa', requireAdmin, async (c) => {
+  const db = c.env.DB
+  const id = Number(c.req.param('id'))
+  const method = await getPaymentMethodById(db, id)
+  if (!method) return c.text('Không tìm thấy phương thức thanh toán', 404)
+
+  if (method.is_active) {
+    const activeCount = await countActivePaymentMethods(db)
+    if (activeCount <= 1) {
+      const methods = await listAllPaymentMethods(db)
+      const user = c.get('user')!
+      return c.html(
+        <PaymentMethodsPage user={user} methods={methods} error="Không thể xóa phương thức thanh toán cuối cùng đang hoạt động. Vui lòng bật ít nhất 1 phương thức khác trước." />
+      )
+    }
+  }
+
+  await deletePaymentMethod(db, id)
+  return c.redirect('/admin/phuong-thuc-thanh-toan')
 })
 
 // ==================== Nhân viên (admin only) ====================
@@ -598,4 +725,55 @@ function parseProductForm(body: Record<string, any>) {
     stock_quantity: body.stock_quantity !== undefined && body.stock_quantity !== '' ? Number(body.stock_quantity) : undefined,
     stock_min: body.stock_min !== undefined && body.stock_min !== '' ? Number(body.stock_min) : undefined
   }
+}
+
+/** Chuẩn hóa các trường chung của form Phương thức thanh toán (Thêm/Sửa đều dùng phần này) */
+function parsePaymentMethodFieldsCommon(body: Record<string, any>) {
+  const name = String(body.name || '').trim()
+  if (!name) throw new Error('Vui lòng nhập tên phương thức thanh toán')
+
+  const showBankInfo = body.show_bank_info === 'on' || body.show_bank_info === 'true'
+  const bankName = String(body.bank_name || '').trim()
+  const bankAccountNumber = String(body.bank_account_number || '').trim()
+  const bankAccountHolder = String(body.bank_account_holder || '').trim()
+
+  if (showBankInfo && (!bankName || !bankAccountNumber || !bankAccountHolder)) {
+    throw new Error('Vui lòng điền đầy đủ Ngân hàng, Số tài khoản và Chủ tài khoản khi bật hiển thị thông tin chuyển khoản')
+  }
+
+  let icon = String(body.icon || '').trim() || 'wallet'
+  icon = icon.replace(/^fa-/, '')
+
+  return {
+    name,
+    description: String(body.description || '').trim() || undefined,
+    icon: `fa-${icon}`,
+    show_bank_info: showBankInfo,
+    bank_name: showBankInfo ? bankName : undefined,
+    bank_account_number: showBankInfo ? bankAccountNumber : undefined,
+    bank_account_holder: showBankInfo ? bankAccountHolder : undefined,
+    is_active: body.is_active === 'on' || body.is_active === 'true',
+    sort_order: body.sort_order !== undefined && body.sort_order !== '' ? Number(body.sort_order) : 0
+  }
+}
+
+/** Form Thêm mới: cần sinh/kiểm tra code (mã định danh duy nhất, lưu vào orders.payment_method) */
+async function parseNewPaymentMethodForm(db: D1Database, body: Record<string, any>) {
+  const common = parsePaymentMethodFieldsCommon(body)
+  let code = String(body.code || '').trim()
+  if (!code) code = slugifyCode(common.name)
+  if (!code) throw new Error('Không thể tạo mã (code) từ tên phương thức, vui lòng nhập mã thủ công')
+
+  const existing = await db.prepare(`SELECT id FROM payment_methods WHERE code = ?`).bind(code).first()
+  if (existing) throw new Error(`Mã "${code}" đã được sử dụng, vui lòng chọn tên khác hoặc nhập mã khác`)
+
+  return { ...common, code }
+}
+
+/** Form Sửa: giữ nguyên code cũ, không cho đổi (đã dùng trong orders.payment_method) */
+function parsePaymentMethodEditForm(body: Record<string, any>) {
+  const common = parsePaymentMethodFieldsCommon(body)
+  const code = String(body.code || '').trim()
+  if (!code) throw new Error('Thiếu mã phương thức thanh toán')
+  return { ...common, code }
 }

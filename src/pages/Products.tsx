@@ -3,14 +3,16 @@ import { Layout, SITE_PHONE_LINK, SITE_PHONE } from '../components/Layout'
 import { formatPrice, type Product, type Category } from '../lib/db-products'
 import { OrderModals } from '../components/OrderModals'
 import type { NavProduct } from '../components/Layout'
+import type { PaymentMethod } from '../lib/db-payment-methods'
 
 interface ProductsProps {
   products: Product[]
   categories: Category[]
   navProducts: NavProduct[]
+  paymentMethods: PaymentMethod[]
 }
 
-export const Products: FC<ProductsProps> = ({ products, categories, navProducts }) => {
+export const Products: FC<ProductsProps> = ({ products, categories, navProducts, paymentMethods }) => {
   return (
     <Layout
       title="Sản Phẩm - Nông Sản Sạch Từ Quê Hương | HLA FreshFarm"
@@ -132,7 +134,7 @@ export const Products: FC<ProductsProps> = ({ products, categories, navProducts 
         </div>
       </section>
 
-      <OrderModals />
+      <OrderModals paymentMethods={paymentMethods} />
     </Layout>
   )
 }

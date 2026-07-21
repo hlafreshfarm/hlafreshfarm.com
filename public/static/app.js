@@ -206,6 +206,8 @@ function renderOrderSummary() {
 }
 
 // ---------- Payment method selection ----------
+// Mỗi phương thức có thể có 1 khối "Thông tin chuyển khoản" riêng (id="bankInfoBox-<code>"),
+// vì Admin có thể tạo nhiều phương thức chuyển khoản khác nhau qua /admin/phuong-thuc-thanh-toan.
 function selectPaymentMethod(method, optionEl) {
   document.querySelectorAll('.payment-method-option').forEach((el) => el.classList.remove('active'))
   if (optionEl) optionEl.classList.add('active')
@@ -213,14 +215,13 @@ function selectPaymentMethod(method, optionEl) {
   const radios = document.querySelectorAll('input[name="payment_method"]')
   radios.forEach((r) => { r.checked = r.value === method })
 
-  const bankBox = document.getElementById('bankInfoBox')
-  if (bankBox) {
-    if (method === 'bank_transfer') {
-      bankBox.classList.add('show')
+  document.querySelectorAll('[id^="bankInfoBox-"]').forEach((box) => {
+    if (box.id === `bankInfoBox-${method}`) {
+      box.classList.add('show')
     } else {
-      bankBox.classList.remove('show')
+      box.classList.remove('show')
     }
-  }
+  })
 }
 
 function getSelectedPaymentMethod() {

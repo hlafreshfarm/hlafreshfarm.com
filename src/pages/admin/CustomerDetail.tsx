@@ -9,6 +9,7 @@ interface CustomerDetailPageProps {
   user: AdminUser
   customer: Customer
   orders: OrderRow[]
+  paymentLabels?: Record<string, string>
 }
 
 const SEGMENT_PILL_CLASS: Record<CustomerSegment, string> = {
@@ -18,12 +19,13 @@ const SEGMENT_PILL_CLASS: Record<CustomerSegment, string> = {
   khong_hoat_dong: 'seg-inactive'
 }
 
-const PAYMENT_LABELS: Record<string, string> = {
+// Nhãn dự phòng cho các mã cũ (cod/bank_transfer) — chỉ dùng khi không tìm được tên trong D1.
+const FALLBACK_PAYMENT_LABELS: Record<string, string> = {
   cod: 'COD',
   bank_transfer: 'Chuyển khoản'
 }
 
-export const CustomerDetailPage: FC<CustomerDetailPageProps> = ({ user, customer, orders }) => {
+export const CustomerDetailPage: FC<CustomerDetailPageProps> = ({ user, customer, orders, paymentLabels = {} }) => {
   return (
     <AdminLayout title="Hồ sơ khách hàng" activePath="/admin/khach-hang" user={user}>
       <a href="/admin/khach-hang" class="admin-panel-link" style="display:inline-flex;margin-bottom:1rem;">
@@ -115,7 +117,7 @@ export const CustomerDetailPage: FC<CustomerDetailPageProps> = ({ user, customer
                   <tr>
                     <td><strong>{o.order_code}</strong></td>
                     <td><strong style="color:#66a530;">{formatPrice(o.total_amount)}</strong></td>
-                    <td><span class="pm-badge">{PAYMENT_LABELS[o.payment_method] || o.payment_method}</span></td>
+                    <td><span class="pm-badge">{paymentLabels[o.payment_method] || FALLBACK_PAYMENT_LABELS[o.payment_method] || o.payment_method}</span></td>
                     <td><span class={`status-pill status-${o.status}`}>{ORDER_STATUS_LABELS[o.status as keyof typeof ORDER_STATUS_LABELS] || o.status}</span></td>
                     <td style="font-size:0.8rem;color:#6b7280;white-space:nowrap;">{o.created_at}</td>
                     <td>

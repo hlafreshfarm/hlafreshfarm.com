@@ -8,14 +8,17 @@ interface OrdersPageProps {
   user: AdminUser
   orders: OrderRow[]
   itemsByOrderId: Record<number, OrderItemRow[]>
+  paymentLabels?: Record<string, string>
 }
 
-const PAYMENT_LABELS: Record<string, string> = {
+// Nhãn dự phòng cho các mã cũ (cod/bank_transfer) — chỉ dùng khi không tìm được tên trong D1
+// (ví dụ đơn hàng cũ tham chiếu phương thức đã bị Admin xóa sau đó).
+const FALLBACK_PAYMENT_LABELS: Record<string, string> = {
   cod: 'COD',
   bank_transfer: 'Chuyển khoản'
 }
 
-export const OrdersPage: FC<OrdersPageProps> = ({ user, orders, itemsByOrderId }) => {
+export const OrdersPage: FC<OrdersPageProps> = ({ user, orders, itemsByOrderId, paymentLabels = {} }) => {
   return (
     <AdminLayout title="Đơn hàng" activePath="/admin/don-hang" user={user}>
       <div class="admin-panel">
@@ -57,7 +60,7 @@ export const OrdersPage: FC<OrdersPageProps> = ({ user, orders, itemsByOrderId }
                       ))}
                     </td>
                     <td><strong style="color:#66a530;">{formatPrice(order.total_amount)}</strong></td>
-                    <td><span class="pm-badge">{PAYMENT_LABELS[order.payment_method] || order.payment_method}</span></td>
+                    <td><span class="pm-badge">{paymentLabels[order.payment_method] || FALLBACK_PAYMENT_LABELS[order.payment_method] || order.payment_method}</span></td>
                     <td>
                       <form method="post" action={`/admin/don-hang/${order.id}/trang-thai`}>
                         <select name="status" class="status-select" onchange="this.form.submit()">

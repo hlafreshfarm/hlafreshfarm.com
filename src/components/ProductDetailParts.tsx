@@ -1,6 +1,7 @@
 import type { FC } from 'hono/jsx'
 import { formatPrice } from '../lib/db-products'
 import { PaymentMethodFields } from './PaymentMethodFields'
+import type { PaymentMethod } from '../lib/db-payment-methods'
 
 interface QuickOrderButtonProps {
   sku: string
@@ -60,7 +61,11 @@ export const ProductToastAndSpinner: FC = () => {
 }
 
 // Modal đặt hàng nhanh cho 1 sản phẩm (dùng chung form #checkoutForm)
-export const QuickOrderFormModal: FC = () => {
+interface QuickOrderFormModalProps {
+  paymentMethods: PaymentMethod[]
+}
+
+export const QuickOrderFormModal: FC<QuickOrderFormModalProps> = ({ paymentMethods }) => {
   return (
     <div id="orderFormModal" class="modal">
       <div class="modal-content">
@@ -98,7 +103,7 @@ export const QuickOrderFormModal: FC = () => {
               <label for="orderNote">Số lượng / Ghi chú</label>
               <textarea id="orderNote" class="form-input" placeholder="Ví dụ: 2 hộp"></textarea>
             </div>
-            <PaymentMethodFields />
+            <PaymentMethodFields methods={paymentMethods} />
             <div class="form-actions">
               <button type="button" class="btn-detail" onclick="closeOrderFormModal()">Quay lại</button>
               <button type="submit" class="btn-submit">Xác Nhận Đặt Hàng</button>

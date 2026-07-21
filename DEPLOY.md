@@ -80,13 +80,14 @@ database_id = "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
 
 ## Bước 2. Áp dụng Migration lên D1 Production
 
-Có 6 file migration cần áp dụng theo thứ tự:
+Có 7 file migration cần áp dụng theo thứ tự:
 - `migrations/0001_initial_schema.sql` — tạo `orders`, `order_items`, `contact_messages`
 - `migrations/0002_ecommerce_upgrade.sql` — tạo `categories`, `products`, `admin_users`, `sessions` + thêm cột `payment_method` vào `orders`
 - `migrations/0003_seed_categories_products_admin.sql` — seed dữ liệu mẫu: 3 danh mục, 6 sản phẩm, **1 tài khoản admin** (username `admin`, mật khẩu xem trong README mục 7 — **đổi ngay sau khi deploy**)
 - `migrations/0004_settings.sql` — tạo bảng `settings` (key-value), seed `notification_email = 'hlafreshfarm@gmail.com'` (Resend API Key để trống — **phải nhập qua UI `/admin/cai-dat` sau khi deploy**, xem lưu ý cuối bước này)
 - `migrations/0005_telegram_settings.sql` — thêm 2 key `telegram_bot_token`, `telegram_chat_id` vào bảng `settings` (cả 2 để trống — **phải nhập qua UI `/admin/cai-dat` sau khi deploy** nếu muốn dùng thông báo Telegram)
 - `migrations/0006_product_stock.sql` — thêm 2 cột `stock_quantity`, `stock_min` vào `products` + seed số liệu tồn kho minh hoạ cho 6 sản phẩm hiện có (phục vụ widget "Sản phẩm sắp hết hàng" trên Dashboard mới — admin nên chỉnh lại số liệu thật qua trang Sửa sản phẩm sau khi deploy)
+- `migrations/0007_payment_methods.sql` — tạo bảng `payment_methods` + seed 2 phương thức hiện có: `cod` (Thanh toán khi nhận hàng) và `bank_transfer` (Chuyển khoản — Ngân hàng SHB, STK `99999999`, chủ TK Phạm Thanh Thiệu) — sau khi deploy, admin có thể vào `/admin/phuong-thuc-thanh-toan` để đổi thông tin ngân hàng hoặc thêm/ẩn/xoá phương thức khác **mà không cần deploy lại**
 
 ```bash
 cd /home/user/webapp

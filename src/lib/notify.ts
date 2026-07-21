@@ -8,7 +8,13 @@
 // — mọi lỗi ở đây đều bị bắt (catch) và chỉ log lại, đơn hàng vẫn được lưu và trả về thành công như thường.
 
 import { getSettings } from './db-settings'
-import { BANK_NAME, BANK_ACCOUNT_NUMBER, BANK_ACCOUNT_HOLDER, SITE_PHONE } from '../components/Layout'
+import { SITE_PHONE } from '../components/Layout'
+import { getPaymentMethodByCode, type PaymentMethod } from './db-payment-methods'
+
+// Nhãn/thông tin chuyển khoản mặc định dùng khi KHÔNG tìm thấy phương thức thanh toán trong D1
+// (ví dụ đơn hàng cũ tham chiếu 1 phương thức đã bị Admin xóa sau đó) — đảm bảo không làm hỏng
+// việc gửi thông báo cho các đơn hàng lịch sử.
+const FALLBACK_PAYMENT_LABEL = 'Phương thức thanh toán'
 
 // Địa chỉ gửi email — dùng domain hlafreshfarm.com đã được xác minh trên Resend
 // (trước đây phải dùng onboarding@resend.dev do domain chưa verify).
@@ -31,7 +37,7 @@ function formatCurrency(amount: number): string {
   return amount.toLocaleString('vi-VN') + 'đ'
 }
 
-function buildEmailHtml(data: OrderNotificationData): string {
+function buildEmailHtml(data: OrderNotificationData, method: PaymentMethod | null): string {
   const itemsHtml = data.items
     .map(
       (it) =>
@@ -44,7 +50,7 @@ function buildEmailHtml(data: OrderNotificationData): string {
     )
     .join('')
 
-  const paymentLabel = data.paymentMethod === 'bank_transfer' ? 'Chuyển khoản ngân hàng' : 'Thanh toán khi nhận hàng (COD)'
+  const paymentLabel = method?.name || FALLBACK_PAYMENT_LABEL
 
   return `
   <div style="font-family:Arial,Helvetica,sans-serif;max-width:600px;margin:0 auto;color:#2d2a26;">
@@ -88,7 +94,7 @@ function buildEmailHtml(data: OrderNotificationData): string {
   </div>`
 }
 
-function buildCustomerEmailHtml(data: OrderNotificationData): string {
+function buildCustomerEmailHtml(data: OrderNotificationData, method: PaymentMethod | null): string {
   const itemsHtml = data.items
     .map(
       (it) =>
@@ -101,22 +107,22 @@ function buildCustomerEmailHtml(data: OrderNotificationData): string {
     )
     .join('')
 
-  const isBankTransfer = data.paymentMethod === 'bank_transfer'
-  const paymentLabel = isBankTransfer ? 'Chuyển khoản ngân hàng' : 'Thanh toán khi nhận hàng (COD)'
+  const isBankTransfer = !!(method?.show_bank_info && method.bank_name && method.bank_account_number && method.bank_account_holder)
+  const paymentLabel = method?.name || FALLBACK_PAYMENT_LABEL
 
   const bankBlockHtml = isBankTransfer
     ? `
     <div style="background:#fffbeb;border:2px solid #fde68a;border-radius:12px;padding:16px 20px;margin:16px 0;">
       <h3 style="margin:0 0 10px;font-size:15px;color:#5a4a3a;">🏦 Thông Tin Chuyển Khoản</h3>
-      <p style="margin:4px 0;font-size:14px;"><strong>Ngân hàng:</strong> ${escapeHtml(BANK_NAME)}</p>
-      <p style="margin:4px 0;font-size:14px;"><strong>Số tài khoản:</strong> <span style="color:#66a530;font-weight:700;">${escapeHtml(BANK_ACCOUNT_NUMBER)}</span></p>
-      <p style="margin:4px 0;font-size:14px;"><strong>Chủ tài khoản:</strong> ${escapeHtml(BANK_ACCOUNT_HOLDER)}</p>
+      <p style="margin:4px 0;font-size:14px;"><strong>Ngân hàng:</strong> ${escapeHtml(method!.bank_name!)}</p>
+      <p style="margin:4px 0;font-size:14px;"><strong>Số tài khoản:</strong> <span style="color:#66a530;font-weight:700;">${escapeHtml(method!.bank_account_number!)}</span></p>
+      <p style="margin:4px 0;font-size:14px;"><strong>Chủ tài khoản:</strong> ${escapeHtml(method!.bank_account_holder!)}</p>
       <p style="margin:4px 0;font-size:14px;"><strong>Nội dung chuyển khoản:</strong> <span style="color:#66a530;font-weight:700;">${escapeHtml(data.orderCode)}</span></p>
       <p style="margin:10px 0 0;font-size:13px;color:#92722a;">Vui lòng chuyển khoản đúng nội dung để đơn hàng được xác nhận và xử lý nhanh nhất.</p>
     </div>`
     : `
     <p style="font-size:14px;color:#4b5563;margin:16px 0;">
-      Bạn đã chọn thanh toán khi nhận hàng (COD). Chúng tôi sẽ liên hệ với bạn trong thời gian sớm nhất để xác nhận đơn hàng.
+      Bạn đã chọn <strong>${escapeHtml(paymentLabel)}</strong>. Chúng tôi sẽ liên hệ với bạn trong thời gian sớm nhất để xác nhận đơn hàng.
     </p>`
 
   return `
@@ -186,17 +192,17 @@ function escapeTelegramHtml(str: string): string {
     .replace(/>/g, '&gt;')
 }
 
-function buildTelegramMessage(data: OrderNotificationData): string {
-  const paymentLabel = data.paymentMethod === 'bank_transfer' ? 'Chuyển khoản ngân hàng' : 'Thanh toán khi nhận hàng (COD)'
+function buildTelegramMessage(data: OrderNotificationData, method: PaymentMethod | null): string {
+  const paymentLabel = method?.name || FALLBACK_PAYMENT_LABEL
 
   const itemsText = data.items
     .map((it) => `• ${escapeTelegramHtml(it.product_name)} × ${it.quantity} = <b>${formatCurrency(it.subtotal)}</b>`)
     .join('\n')
 
-  const bankLines =
-    data.paymentMethod === 'bank_transfer'
-      ? `\n🏦 <b>Chuyển khoản:</b> ${escapeTelegramHtml(BANK_NAME)} — STK ${escapeTelegramHtml(BANK_ACCOUNT_NUMBER)} (${escapeTelegramHtml(BANK_ACCOUNT_HOLDER)})`
-      : ''
+  const isBankTransfer = !!(method?.show_bank_info && method.bank_name && method.bank_account_number && method.bank_account_holder)
+  const bankLines = isBankTransfer
+    ? `\n🏦 <b>Chuyển khoản:</b> ${escapeTelegramHtml(method!.bank_name!)} — STK ${escapeTelegramHtml(method!.bank_account_number!)} (${escapeTelegramHtml(method!.bank_account_holder!)})`
+    : ''
 
   return (
     `🛒 <b>ĐƠN HÀNG MỚI — ${escapeTelegramHtml(data.orderCode)}</b>\n\n` +
@@ -230,6 +236,8 @@ export async function sendOrderNotificationEmail(
       return { sent: false, error: 'Chưa cấu hình Resend API key hoặc email nhận thông báo (xem /admin/cai-dat)' }
     }
 
+    const paymentMethodRecord = await getPaymentMethodByCode(db, data.paymentMethod).catch(() => null)
+
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
@@ -240,7 +248,7 @@ export async function sendOrderNotificationEmail(
              from: FROM_ADDRESS,
              to: [toEmail],
              subject: `🛒 Đơn hàng mới ${data.orderCode} — HLA FreshFarm`,
-             html: buildEmailHtml(data)
+             html: buildEmailHtml(data, paymentMethodRecord)
            })
          })
 
@@ -273,6 +281,8 @@ export async function sendOrderNotificationEmail(
            return { sent: false, error: 'Chưa cấu hình Resend API key (xem /admin/cai-dat)' }
          }
 
+         const paymentMethodRecord = await getPaymentMethodByCode(db, data.paymentMethod).catch(() => null)
+
          const res = await fetch('https://api.resend.com/emails', {
            method: 'POST',
            headers: {
@@ -283,7 +293,7 @@ export async function sendOrderNotificationEmail(
              from: FROM_ADDRESS,
              to: [data.email.trim()],
              subject: `🎉 Xác nhận đơn hàng ${data.orderCode} — HLA FreshFarm`,
-             html: buildCustomerEmailHtml(data)
+             html: buildCustomerEmailHtml(data, paymentMethodRecord)
            })
          })
 
@@ -317,12 +327,14 @@ export async function sendOrderTelegramNotification(
       return { sent: false, error: 'Chưa cấu hình Telegram Bot Token hoặc Chat ID (xem /admin/cai-dat)' }
     }
 
+    const paymentMethodRecord = await getPaymentMethodByCode(db, data.paymentMethod).catch(() => null)
+
     const res = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         chat_id: chatId,
-        text: buildTelegramMessage(data),
+        text: buildTelegramMessage(data, paymentMethodRecord),
         parse_mode: 'HTML',
         disable_web_page_preview: true
       })

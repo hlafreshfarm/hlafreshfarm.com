@@ -14,6 +14,40 @@ Tất cả các thay đổi đáng chú ý của dự án **HLA FreshFarm** đư
 
 ---
 
+## [2.5.0] — 2026-07-21
+
+### Thêm mới (Added)
+- **Module "Phương thức thanh toán" đầy đủ trong Admin Dashboard** (`/admin/phuong-thuc-thanh-toan`, chỉ Admin): thay thế hoàn toàn việc hard-code cố định 2 phương thức `COD`/`Chuyển khoản ngân hàng SHB` trong code bằng dữ liệu quản lý được trên UI, lưu ở D1 (bảng `payment_methods` mới)
+  - **Thêm/Sửa/Xoá** phương thức thanh toán: tên, mô tả, icon (Font Awesome, tự thêm prefix `fa-`), thứ tự hiển thị (`sort_order`)
+  - **Bật/tắt hiển thị (ẩn/hiện)** từng phương thức bằng nút gạt (toggle switch, cùng phong cách với Sản phẩm/Nhân viên) — phương thức bị ẩn giữ nguyên dữ liệu, chỉ không còn hiện trên form đặt hàng công khai
+  - **Tuỳ chỉnh thông tin chuyển khoản** cho phương thức có bật `show_bank_info`: Ngân hàng, Số tài khoản, Chủ tài khoản — đổi trực tiếp trên UI, áp dụng ngay cho toàn bộ nơi hiển thị (form đặt hàng, trang cảm ơn, email, Telegram) **không cần deploy lại**
+  - **Mã (`code`)** sinh tự động 1 lần từ tên lúc tạo (hàm `slugifyCode()`: bỏ dấu tiếng Việt, viết liền bằng `_`), hiển thị nhưng **không sửa được khi edit** (giống cơ chế username bất biến ở module Nhân viên) — vì `orders.payment_method` tham chiếu theo mã này
+  - **Bảo vệ "phương thức cuối cùng"**: chặn ẩn hoặc xoá phương thức thanh toán cuối cùng đang hoạt động (kiểm tra qua `countActivePaymentMethods()`), tương tự cơ chế "không thể khoá/xoá Admin cuối cùng" đã có ở module Nhân viên — đảm bảo khách luôn có ít nhất 1 lựa chọn thanh toán khả dụng
+  - Thêm mục **"Thanh toán"** vào sidebar admin (`AdminLayout.tsx`, chỉ Admin)
+- **File mới `src/lib/db-payment-methods.ts`**: `listAllPaymentMethods()`, `listActivePaymentMethods()`, `getPaymentMethodById()`, `getPaymentMethodByCode()`, `countActivePaymentMethods()`, `createPaymentMethod()`, `updatePaymentMethod()`, `togglePaymentMethodActive()`, `deletePaymentMethod()`, `slugifyCode()`
+- **Migration mới `migrations/0007_payment_methods.sql`**: tạo bảng `payment_methods` + seed 2 phương thức hiện có (`cod`, `bank_transfer` với thông tin ngân hàng SHB/99999999/Phạm Thanh Thiệu) — giữ nguyên mã (`code`) cũ để tương thích với `orders.payment_method` của các đơn hàng đã tồn tại
+
+### Thay đổi (Changed) — dynamic hoá toàn bộ luồng thanh toán end-to-end
+- **`src/components/PaymentMethodFields.tsx`** (component chọn phương thức, dùng chung cho giỏ hàng + đặt hàng nhanh): viết lại hoàn toàn để render **động** theo danh sách `PaymentMethod[]` truyền vào, thay cho 2 lựa chọn hard-code trước đây; hỗ trợ **nhiều khối thông tin chuyển khoản** (mỗi phương thức có `show_bank_info=1` có khối riêng, id dạng `bankInfoBox-<code>`), có màn hình dự phòng khi chưa cấu hình phương thức nào
+- **`public/static/app.js`**: viết lại `selectPaymentMethod()` để chuyển đổi giữa nhiều khối `[id^="bankInfoBox-"]` bất kỳ số lượng, thay cho việc chỉ toggle 1 `#bankInfoBox` cố định
+- **`src/components/OrderModals.tsx`, `src/components/ProductDetailParts.tsx` (`QuickOrderFormModal`), `src/pages/Products.tsx`, 6 trang chi tiết sản phẩm** (`NhangVetiver`, `NuVetiver`, `NuThaoMoc`, `NuTram`, `HongTreoGio`, `KhoaiDeo`): thread prop `paymentMethods: PaymentMethod[]` xuyên suốt từ route xuống tới `PaymentMethodFields`
+- **`src/index.tsx`**: route `/products` và route dùng chung `renderProductPage()` (phục vụ 6 trang sản phẩm) nay gọi `listActivePaymentMethods(db)` và truyền xuống; route `/thanks` gọi `getPaymentMethodByCode(db, paymentMethod)` để lấy đúng thông tin ngân hàng của phương thức khách đã chọn
+- **`src/routes/order.ts`**: bỏ điều kiện hard-code `payment_method === 'bank_transfer' ? 'bank_transfer' : 'cod'` — nay validate mã khách gửi lên theo danh sách phương thức **đang hoạt động** thật trong D1, tự fallback về phương thức đầu tiên (theo `sort_order`) nếu mã không hợp lệ/đã bị ẩn; trả lỗi 400 nếu không còn phương thức nào đang hoạt động
+- **`src/lib/notify.ts`** (email thông báo cho shop, email xác nhận cho khách, tin nhắn Telegram): bỏ import 3 hằng số `BANK_NAME`/`BANK_ACCOUNT_NUMBER`/`BANK_ACCOUNT_HOLDER` từ `Layout.tsx`; 3 hàm `buildEmailHtml()`, `buildCustomerEmailHtml()`, `buildTelegramMessage()` nay nhận thêm tham số `PaymentMethod | null` (được 3 hàm `sendXxx()` — đã có sẵn `db` — tra bằng `getPaymentMethodByCode()` trước khi build nội dung), lấy tên và thông tin ngân hàng động; có nhãn/ghi chú dự phòng an toàn (`FALLBACK_PAYMENT_LABEL`) cho đơn hàng cũ tham chiếu phương thức đã bị xoá
+- **`src/pages/Thanks.tsx`**: bỏ import 3 hằng số ngân hàng, nhận prop mới `bankInfo?: { bank_name, bank_account_number, bank_account_holder } | null` từ `index.tsx`; điều kiện hiện khối chuyển khoản đổi từ so sánh chuỗi `paymentMethod === 'bank_transfer'` sang kiểm tra `!!bankInfo` (dựa trên cờ `show_bank_info` của phương thức thật)
+- **`src/pages/admin/Orders.tsx`, `src/pages/admin/CustomerDetail.tsx`**: nhãn phương thức thanh toán hiển thị (`pm-badge`) nay ưu tiên lấy từ `payment_methods.name` thật trong D1 (đọc **cả phương thức đã ẩn**, để đơn hàng cũ vẫn hiển thị đúng tên), fallback về nhãn tĩnh cũ (`cod`→COD, `bank_transfer`→Chuyển khoản) rồi cuối cùng về mã thô nếu phương thức đã bị xoá hẳn — `src/routes/admin.tsx` truyền thêm `paymentLabels` map khi render 2 trang này
+- **`src/components/Layout.tsx`**: xoá 3 hằng số `BANK_NAME`, `BANK_ACCOUNT_NUMBER`, `BANK_ACCOUNT_HOLDER` (đã chuyển hoàn toàn sang D1 `payment_methods`, không còn nơi nào tham chiếu)
+
+### Kiểm tra (Tested)
+- Curl: trang quản trị Phương thức thanh toán — danh sách, thêm, sửa (round-trip đổi + phục hồi dữ liệu gốc SHB không để lại dư liệu test), ẩn/hiện, và **bảo vệ phương thức cuối cùng** (thử ẩn phương thức đang hoạt động duy nhất → bị chặn với thông báo lỗi rõ ràng, dữ liệu D1 không đổi)
+- Curl: `/products` và `/products/nu-tram` render đúng danh sách phương thức + khối thông tin chuyển khoản động từ D1
+- Curl: `POST /api/order` với mã hợp lệ (`bank_transfer`, `cod`) lưu đúng vào `orders.payment_method`; với mã không tồn tại (`nonexistent_method`) tự fallback đúng về phương thức đầu tiên đang hoạt động (`cod`)
+- Curl: `/thanks?order_id=...&payment_method=bank_transfer` hiển thị đúng thông tin ngân hàng tra động từ D1 (Ngân hàng SHB / 99999999 / Phạm Thanh Thiệu)
+- Curl (đăng nhập admin): `/admin/don-hang` và `/admin/khach-hang/:phone` hiển thị đúng nhãn phương thức thanh toán động ("Chuyển khoản ngân hàng", "Thanh toán khi nhận hàng (COD)") thay cho nhãn tĩnh cũ
+- Build (`npm run build`) thành công sau toàn bộ thay đổi, dọn dữ liệu đơn hàng test trước khi kết thúc
+
+---
+
 ## [2.4.2] — 2026-07-20
 
 ### Thêm mới (Added)

@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import type { Bindings } from '../index'
 import { sendOrderNotificationEmail, sendCustomerOrderConfirmationEmail, sendOrderTelegramNotification } from '../lib/notify'
+import { listActivePaymentMethods } from '../lib/db-payment-methods'
 
 interface OrderPayload {
   order: {
@@ -57,7 +58,6 @@ orderRoutes.post('/', async (c) => {
   }
 
   const orderCode = order.order_id && order.order_id.trim() ? order.order_id.trim() : generateOrderCode()
-  const paymentMethod = order.payment_method === 'bank_transfer' ? 'bank_transfer' : 'cod'
 
   try {
     const db = c.env.DB
@@ -67,6 +67,16 @@ orderRoutes.post('/', async (c) => {
       console.warn('D1 binding "DB" chưa được cấu hình. Đơn hàng không được lưu:', orderCode)
       return c.json({ success: true, order_id: orderCode, warning: 'not_persisted' })
     }
+
+    // Xác thực payment_method theo danh sách phương thức thanh toán đang hoạt động trong D1
+    // (thay cho việc hardcode chỉ 2 giá trị 'cod'/'bank_transfer' như trước v2.5.0) — nếu khách gửi lên
+    // mã không tồn tại hoặc đã bị ẩn, fallback về phương thức đầu tiên đang hoạt động để đơn hàng vẫn hợp lệ.
+    const activeMethods = await listActivePaymentMethods(db)
+    if (activeMethods.length === 0) {
+      return c.json({ error: 'Hiện chưa có phương thức thanh toán nào khả dụng. Vui lòng liên hệ shop.' }, 400)
+    }
+    const matchedMethod = activeMethods.find((m) => m.code === order.payment_method)
+    const paymentMethod = matchedMethod ? matchedMethod.code : activeMethods[0].code
 
     const totalQuantity =
       order.total_quantity ?? items.reduce((sum, it) => sum + (it.quantity || 0), 0)

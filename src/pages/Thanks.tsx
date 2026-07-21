@@ -1,22 +1,21 @@
 import type { FC } from 'hono/jsx'
-import {
-  Layout,
-  SITE_PHONE_LINK,
-  SITE_PHONE,
-  BANK_NAME,
-  BANK_ACCOUNT_NUMBER,
-  BANK_ACCOUNT_HOLDER,
-  type NavProduct
-} from '../components/Layout'
+import { Layout, SITE_PHONE_LINK, SITE_PHONE, type NavProduct } from '../components/Layout'
+
+interface BankInfo {
+  bank_name: string
+  bank_account_number: string
+  bank_account_holder: string
+}
 
 interface ThanksProps {
   orderId?: string
   paymentMethod?: string
   navProducts?: NavProduct[]
+  bankInfo?: BankInfo | null
 }
 
-export const Thanks: FC<ThanksProps> = ({ orderId, paymentMethod, navProducts = [] }) => {
-  const isBankTransfer = paymentMethod === 'bank_transfer'
+export const Thanks: FC<ThanksProps> = ({ orderId, paymentMethod, navProducts = [], bankInfo = null }) => {
+  const isBankTransfer = !!bankInfo
   return (
     <Layout
       title="Đặt Hàng Thành Công | HLA FreshFarm"
@@ -36,15 +35,15 @@ export const Thanks: FC<ThanksProps> = ({ orderId, paymentMethod, navProducts = 
               Mã đơn hàng của bạn: <strong style="color:#66a530;">{orderId}</strong>
             </p>
           ) : null}
-          {isBankTransfer ? (
+          {isBankTransfer && bankInfo ? (
             <div class="bg-amber-50 border-2 border-amber-200 rounded-2xl p-6 mb-8 text-left">
               <h2 class="text-lg font-bold mb-4 text-center" style="color:#5a4a3a;">
                 <i class="fas fa-university mr-2"></i>Thông Tin Chuyển Khoản
               </h2>
               <div class="space-y-2 text-gray-700">
-                <p><span class="font-semibold">Ngân hàng:</span> {BANK_NAME}</p>
-                <p><span class="font-semibold">Số tài khoản:</span> <strong style="color:#66a530;">{BANK_ACCOUNT_NUMBER}</strong></p>
-                <p><span class="font-semibold">Chủ tài khoản:</span> {BANK_ACCOUNT_HOLDER}</p>
+                <p><span class="font-semibold">Ngân hàng:</span> {bankInfo.bank_name}</p>
+                <p><span class="font-semibold">Số tài khoản:</span> <strong style="color:#66a530;">{bankInfo.bank_account_number}</strong></p>
+                <p><span class="font-semibold">Chủ tài khoản:</span> {bankInfo.bank_account_holder}</p>
                 {orderId ? (
                   <p>
                     <span class="font-semibold">Nội dung chuyển khoản:</span>{' '}

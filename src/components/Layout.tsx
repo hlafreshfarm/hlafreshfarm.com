@@ -7,9 +7,9 @@ export const SITE_PHONE_ALT = '0983 946 707'
 export const SITE_EMAIL = 'info@hlafreshfarm.com'
 export const SITE_ADDRESS = 'Xóm 02, Hà Thiệp, Quảng Ninh, Quảng Trị'
 
-export const BANK_NAME = 'Ngân hàng SHB'
-export const BANK_ACCOUNT_NUMBER = '99999999'
-export const BANK_ACCOUNT_HOLDER = 'Phạm Thanh Thiệu'
+// Lưu ý: Thông tin ngân hàng (BANK_NAME/BANK_ACCOUNT_NUMBER/BANK_ACCOUNT_HOLDER) đã được chuyển
+// sang bảng D1 `payment_methods` từ v2.5.0 (module Phương thức thanh toán, quản lý qua
+// /admin/phuong-thuc-thanh-toan) — không còn hardcode ở đây nữa. Xem src/lib/db-payment-methods.ts.
 
 // Sản phẩm dùng cho menu điều hướng (nav dropdown) — truyền từ D1 qua middleware ở index.tsx
 export interface NavProduct {

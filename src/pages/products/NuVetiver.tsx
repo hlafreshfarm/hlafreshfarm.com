@@ -1,15 +1,17 @@
 import type { FC } from 'hono/jsx'
 import { Layout, SITE_PHONE_LINK, SITE_PHONE } from '../../components/Layout'
 import type { NavProduct } from '../../components/Layout'
+import type { PaymentMethod } from '../../lib/db-payment-methods'
 import type { Product } from '../../lib/db-products'
 import { QuickOrderButton, PriceBlock, ProductToastAndSpinner, QuickOrderFormModal } from '../../components/ProductDetailParts'
 
 interface PageProps {
   product: Product
   navProducts?: NavProduct[]
+  paymentMethods?: PaymentMethod[]
 }
 
-export const NuVetiverPage: FC<PageProps> = ({ product: p, navProducts = [] }) => {
+export const NuVetiverPage: FC<PageProps> = ({ product: p, navProducts = [], paymentMethods = [] }) => {
   return (
     <Layout
       title="Nụ Vetiver Nguyên Chất - Hương Đất Sâu Lắng | HLA FreshFarm"
@@ -153,7 +155,7 @@ export const NuVetiverPage: FC<PageProps> = ({ product: p, navProducts = [] }) =
       </section>
 
       <ProductToastAndSpinner />
-      <QuickOrderFormModal />
+      <QuickOrderFormModal paymentMethods={paymentMethods} />
     </Layout>
   )
 }

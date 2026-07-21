@@ -25,8 +25,8 @@ Dự án bắt đầu là bản **viết lại full-stack** từ website tĩnh g
 ### Giỏ hàng & Đặt hàng (khách/guest — không cần đăng nhập)
 - ✅ Giỏ hàng lưu tại `localStorage` (`hla_cart`), badge số lượng nổi trên toàn site
 - ✅ Modal giỏ hàng và modal đặt hàng nhanh (quick order) trên trang chi tiết sản phẩm
-- ✅ **Lựa chọn phương thức thanh toán khi đặt hàng**: `COD` (thanh toán khi nhận hàng) hoặc `Chuyển khoản ngân hàng` (component chia sẻ `PaymentMethodFields`)
-- ✅ Trang cảm ơn (`/thanks`) hiển thị **thông tin chuyển khoản** (ngân hàng SHB, số tài khoản, tên chủ tài khoản, nội dung CK = mã đơn) khi khách chọn chuyển khoản; hiển thị thông báo COD khi khách chọn COD
+- ✅ **Lựa chọn phương thức thanh toán khi đặt hàng**: danh sách phương thức lấy **động từ Cloudflare D1** (bảng `payment_methods`, quản lý qua `/admin/phuong-thuc-thanh-toan` — xem v2.5.0), không còn hard-code chỉ 2 lựa chọn COD/Chuyển khoản như trước — component chia sẻ `PaymentMethodFields` render tự động theo số lượng/tên/icon phương thức Admin đã cấu hình
+- ✅ Trang cảm ơn (`/thanks`) hiển thị **thông tin chuyển khoản** (ngân hàng, số tài khoản, tên chủ tài khoản — lấy động từ D1, không hard-code, nội dung CK = mã đơn) khi khách chọn phương thức có bật "hiển thị thông tin chuyển khoản"; hiển thị thông báo COD khi khách chọn phương thức khác
 - ✅ Rate-limit chống spam (tối đa 5 đơn/giờ), honeypot field, validate SĐT/email ở cả client và server
 
 ### Trang quản trị (`/admin`) — yêu cầu đăng nhập
@@ -43,6 +43,13 @@ Dự án bắt đầu là bản **viết lại full-stack** từ website tĩnh g
   - Sidebar/Header dùng chung (`AdminLayout.tsx`) cũng được thiết kế lại: sidebar nền trắng + accent xanh lá, header có avatar + vai trò, chuông thông báo có badge số đơn mới, responsive rút gọn thành menu ẩn/hiện trên mobile
 - ✅ Quản lý đơn hàng (`/admin/don-hang`): danh sách đơn hàng, chi tiết sản phẩm trong đơn, **cập nhật trạng thái** theo luồng `mới → đang xử lý → đang giao → đã giao / đã hủy`
 - ✅ Quản lý sản phẩm (`/admin/san-pham`, chỉ admin): danh sách, thêm mới, sửa, xoá, **bật/tắt hiển thị** (ẩn khỏi site công khai nhưng không xoá dữ liệu)
+- ✅ **Module Phương thức thanh toán** (`/admin/phuong-thuc-thanh-toan`, chỉ admin — **v2.5.0**): quản lý toàn bộ phương thức thanh toán trực tiếp trên UI, thay cho việc hard-code cố định `COD`/`Chuyển khoản ngân hàng SHB` như trước
+  - **Thêm/Sửa/Xoá** phương thức thanh toán: tên, mô tả, icon (Font Awesome), thứ tự hiển thị
+  - **Bật/tắt hiển thị (ẩn/hiện)** từng phương thức bằng nút gạt (toggle switch) — phương thức bị ẩn vẫn giữ dữ liệu, chỉ không hiện trên form đặt hàng công khai nữa
+  - Với phương thức có **"Hiển thị thông tin chuyển khoản"** (`show_bank_info`), Admin có thể tuỳ chỉnh trực tiếp: **Ngân hàng**, **Số tài khoản**, **Chủ tài khoản** — thay đổi ngay lập tức áp dụng cho form đặt hàng, trang cảm ơn, email thông báo/xác nhận và tin nhắn Telegram, **không cần deploy lại**
+  - **Mã (code)** của mỗi phương thức được sinh tự động từ tên lúc tạo (bỏ dấu tiếng Việt, viết liền bằng `_`) và **không đổi được sau khi tạo** — vì `orders.payment_method` tham chiếu theo mã này, đổi mã sẽ làm sai lệch dữ liệu đơn hàng cũ
+  - **Bảo vệ**: không thể ẩn hoặc xoá **phương thức thanh toán cuối cùng đang hoạt động** — hệ thống luôn đảm bảo còn ít nhất 1 phương thức để khách có thể đặt hàng
+  - Toàn bộ nơi hiển thị/dùng phương thức thanh toán (form đặt hàng giỏ hàng + đặt hàng nhanh, validate khi lưu đơn, email thông báo cho shop, email xác nhận cho khách, tin nhắn Telegram, trang cảm ơn, và nhãn hiển thị ở trang quản trị Đơn hàng/Khách hàng) đều đọc **động từ D1**, không còn hằng số cố định trong code
 - ✅ **Module Khách hàng** (`/admin/khach-hang`, admin + staff — v2.4.2): quản lý khách hàng chi tiết, suy ra từ dữ liệu đơn hàng thật (D1), dùng **số điện thoại làm định danh** (hệ thống chưa yêu cầu đăng ký tài khoản khách hàng)
   - **4 thẻ KPI**: Tổng khách hàng, Khách VIP, Khách hàng mới, Chi tiêu trung bình/khách — tất cả tính từ dữ liệu đơn hàng thật
   - **Phân loại khách hàng (segment) tự động theo quy tắc rõ ràng, không hard-code từng khách**: `VIP` (chi tiêu ≥ 1.000.000đ hoặc ≥ 5 đơn hoàn tất), `Thân thiết` (≥ 2 đơn hoàn tất), `Mới` (1 đơn, còn hoạt động), `Không hoạt động` (đơn gần nhất cách > 60 ngày)
@@ -89,7 +96,7 @@ Dự án bắt đầu là bản **viết lại full-stack** từ website tĩnh g
 | `/contact` | GET | Liên hệ |
 | `/video` | GET | Video giới thiệu |
 | `/chinh-sach-bao-mat` | GET | Chính sách bảo mật |
-| `/thanks?order_id=<code>&payment_method=<cod\|bank_transfer>` | GET | Trang cảm ơn sau đặt hàng |
+| `/thanks?order_id=<code>&payment_method=<mã phương thức>` | GET | Trang cảm ơn sau đặt hàng — mã `payment_method` tra động theo bảng `payment_methods` trong D1 |
 | `/static/*` | GET | Static assets (CSS, JS, hình ảnh) |
 | `*` | — | 404 fallback |
 
@@ -113,6 +120,11 @@ Dự án bắt đầu là bản **viết lại full-stack** từ website tĩnh g
 | `/admin/san-pham/:id/sua` | GET/POST | **admin only** | Sửa sản phẩm |
 | `/admin/san-pham/:id/an-hien` | POST | **admin only** | Bật/tắt hiển thị sản phẩm |
 | `/admin/san-pham/:id/xoa` | POST | **admin only** | Xoá sản phẩm |
+| `/admin/phuong-thuc-thanh-toan` | GET | **admin only** | Danh sách phương thức thanh toán |
+| `/admin/phuong-thuc-thanh-toan/them` | GET/POST | **admin only** | Thêm phương thức thanh toán mới |
+| `/admin/phuong-thuc-thanh-toan/:id/sua` | GET/POST | **admin only** | Sửa phương thức (tên, mô tả, icon, thông tin ngân hàng, thứ tự) |
+| `/admin/phuong-thuc-thanh-toan/:id/an-hien` | POST | **admin only** | Bật/tắt hiển thị phương thức (chặn nếu là phương thức cuối cùng đang hoạt động) |
+| `/admin/phuong-thuc-thanh-toan/:id/xoa` | POST | **admin only** | Xoá phương thức (chặn nếu là phương thức cuối cùng đang hoạt động) |
 | `/admin/khach-hang` | GET | admin, staff | Danh sách khách hàng (query: `q` tìm kiếm, `segment` lọc phân loại, `sort` sắp xếp) |
 | `/admin/khach-hang/xuat-file` | GET | admin, staff | Xuất CSV danh sách khách hàng đang lọc |
 | `/admin/khach-hang/:phone` | GET | admin, staff | Hồ sơ chi tiết 1 khách hàng + lịch sử đơn hàng |
@@ -192,7 +204,7 @@ orders
 ├── total_quantity   INTEGER NOT NULL DEFAULT 0
 ├── total_amount     INTEGER NOT NULL DEFAULT 0
 ├── source           TEXT DEFAULT 'website'
-├── payment_method   TEXT NOT NULL DEFAULT 'cod'   -- 'cod' | 'bank_transfer'
+├── payment_method   TEXT NOT NULL DEFAULT 'cod'   -- mã (code) tham chiếu payment_methods.code, ví dụ 'cod' | 'bank_transfer'
 ├── status           TEXT NOT NULL DEFAULT 'moi'   -- moi | dang_xu_ly | dang_giao | da_giao | huy
 └── created_at       DATETIME DEFAULT CURRENT_TIMESTAMP
 
@@ -218,9 +230,24 @@ settings                                  -- key-value, cấu hình thông báo 
 ├── key              TEXT PK              -- 'notification_email' | 'resend_api_key' | 'telegram_bot_token' | 'telegram_chat_id'
 ├── value            TEXT
 └── updated_at       DATETIME DEFAULT CURRENT_TIMESTAMP
+
+payment_methods                           -- Phương thức thanh toán (mới, v2.5.0) — quản lý qua UI /admin/phuong-thuc-thanh-toan,
+├── id                    INTEGER PK AUTOINCREMENT      -- thay cho việc hard-code cố định COD/Chuyển khoản SHB như trước
+├── code                  TEXT UNIQUE NOT NULL   -- mã, sinh 1 lần lúc tạo (slug từ tên), KHÔNG đổi được sau đó (orders.payment_method tham chiếu theo mã này)
+├── name                  TEXT NOT NULL          -- tên hiển thị, ví dụ "Chuyển khoản ngân hàng"
+├── description           TEXT                   -- mô tả ngắn hiển thị dưới tên trên form đặt hàng
+├── icon                  TEXT NOT NULL DEFAULT 'fa-wallet'   -- class icon Font Awesome
+├── show_bank_info        INTEGER NOT NULL DEFAULT 0          -- 1 = có hiển thị khối thông tin chuyển khoản (không giới hạn chỉ 1 phương thức)
+├── bank_name             TEXT                   -- Tên ngân hàng (chỉ dùng khi show_bank_info=1)
+├── bank_account_number   TEXT                   -- Số tài khoản
+├── bank_account_holder   TEXT                   -- Chủ tài khoản
+├── is_active             INTEGER NOT NULL DEFAULT 1   -- bật/tắt hiển thị trên form đặt hàng công khai (ẩn/hiện)
+├── sort_order            INTEGER NOT NULL DEFAULT 0   -- thứ tự hiển thị
+├── created_at            DATETIME DEFAULT CURRENT_TIMESTAMP
+└── updated_at            DATETIME DEFAULT CURRENT_TIMESTAMP
 ```
 
-Migration files: [`migrations/0001_initial_schema.sql`](./migrations/0001_initial_schema.sql) (orders/order_items/contact_messages), [`migrations/0002_ecommerce_upgrade.sql`](./migrations/0002_ecommerce_upgrade.sql) (categories/products/admin_users/sessions + `payment_method` column), [`migrations/0003_seed_categories_products_admin.sql`](./migrations/0003_seed_categories_products_admin.sql) (dữ liệu mẫu: 3 danh mục, 6 sản phẩm, 1 tài khoản admin), [`migrations/0004_settings.sql`](./migrations/0004_settings.sql) (bảng `settings` + giá trị mặc định `notification_email='hlafreshfarm@gmail.com'`), [`migrations/0005_telegram_settings.sql`](./migrations/0005_telegram_settings.sql) (thêm 2 key `telegram_bot_token`, `telegram_chat_id`), [`migrations/0006_product_stock.sql`](./migrations/0006_product_stock.sql) (thêm cột `stock_quantity`, `stock_min` vào `products` + seed số liệu tồn kho minh hoạ cho 6 sản phẩm hiện có, phục vụ widget "Sản phẩm sắp hết hàng" trên Dashboard mới)
+Migration files: [`migrations/0001_initial_schema.sql`](./migrations/0001_initial_schema.sql) (orders/order_items/contact_messages), [`migrations/0002_ecommerce_upgrade.sql`](./migrations/0002_ecommerce_upgrade.sql) (categories/products/admin_users/sessions + `payment_method` column), [`migrations/0003_seed_categories_products_admin.sql`](./migrations/0003_seed_categories_products_admin.sql) (dữ liệu mẫu: 3 danh mục, 6 sản phẩm, 1 tài khoản admin), [`migrations/0004_settings.sql`](./migrations/0004_settings.sql) (bảng `settings` + giá trị mặc định `notification_email='hlafreshfarm@gmail.com'`), [`migrations/0005_telegram_settings.sql`](./migrations/0005_telegram_settings.sql) (thêm 2 key `telegram_bot_token`, `telegram_chat_id`), [`migrations/0006_product_stock.sql`](./migrations/0006_product_stock.sql) (thêm cột `stock_quantity`, `stock_min` vào `products` + seed số liệu tồn kho minh hoạ cho 6 sản phẩm hiện có, phục vụ widget "Sản phẩm sắp hết hàng" trên Dashboard mới), [`migrations/0007_payment_methods.sql`](./migrations/0007_payment_methods.sql) (bảng `payment_methods` mới + seed 2 phương thức hiện có: `cod`, `bank_transfer` với thông tin ngân hàng SHB — **v2.5.0**)
 
 **Luồng dữ liệu khi khách đặt hàng:**
 
@@ -228,24 +255,29 @@ Migration files: [`migrations/0001_initial_schema.sql`](./migrations/0001_initia
 [Browser] Thêm sản phẩm vào giỏ (localStorage: hla_cart)
     │
     ▼
-[Browser] Mở modal đặt hàng → chọn phương thức thanh toán (COD / Chuyển khoản) → submit
+[Browser] Mở modal đặt hàng → chọn phương thức thanh toán (danh sách lấy động từ D1 `payment_methods`) → submit
     │
     ▼
-POST /api/order   { order: {..., payment_method}, items }
+POST /api/order   { order: {..., payment_method: <mã phương thức>}, items }
     │
     ▼
-INSERT INTO orders (status='moi', payment_method=...) + INSERT INTO order_items
+Validate payment_method theo danh sách phương thức ĐANG HOẠT ĐỘNG trong D1 — nếu mã gửi lên
+không hợp lệ/đã bị ẩn, tự fallback về phương thức đầu tiên đang hoạt động (sort_order thấp nhất)
+    │
+    ▼
+INSERT INTO orders (status='moi', payment_method=<mã>) + INSERT INTO order_items
     │
     ▼
 Gửi email thông báo đơn hàng mới tới hlafreshfarm@gmail.com (chủ shop)
 và email xác nhận đơn hàng tới khách (nếu khách có điền email) qua Resend API,
 từ địa chỉ donhang@hlafreshfarm.com (domain đã xác minh trên Resend)
 + gửi tin nhắn thông báo đơn hàng mới vào Group Telegram (Admin + Nhân viên) qua Telegram Bot API
-(đọc cấu hình từ D1 bảng `settings`; lỗi gửi thông báo (email hoặc Telegram) KHÔNG chặn response)
+(đọc cấu hình từ D1 bảng `settings`; tên phương thức + thông tin ngân hàng tra động theo
+`payment_methods.code`; lỗi gửi thông báo (email hoặc Telegram) KHÔNG chặn response)
     │
     ▼
-[Browser] redirect → /thanks?order_id=...&payment_method=...
-    │  (nếu bank_transfer → hiện box thông tin chuyển khoản SHB)
+[Browser] redirect → /thanks?order_id=...&payment_method=<mã>
+    │  (nếu phương thức có show_bank_info=1 → hiện box thông tin chuyển khoản tra động từ D1)
 ```
 
 **Luồng xử lý đơn hàng nội bộ:**
@@ -281,7 +313,8 @@ webapp/
 │   ├── 0003_seed_categories_products_admin.sql  # dữ liệu mẫu
 │   ├── 0004_settings.sql                   # settings (key-value) + notification_email mặc định
 │   ├── 0005_telegram_settings.sql          # thêm 2 key telegram_bot_token, telegram_chat_id
-│   └── 0006_product_stock.sql              # thêm cột stock_quantity, stock_min vào products
+│   ├── 0006_product_stock.sql              # thêm cột stock_quantity, stock_min vào products
+│   └── 0007_payment_methods.sql            # bảng payment_methods + seed cod/bank_transfer (v2.5.0)
 ├── public/static/
 │   ├── app.js                    # Cart, modal, form submit, payment method, rate-limit, mobile menu
 │   ├── styles.css                # CSS site công khai
@@ -298,22 +331,24 @@ webapp/
 │   │   ├── db-staff.ts           # Data access: admin_users (CRUD tài khoản admin/nhân viên)
 │   │   ├── db-customers.ts       # Data access: khách hàng (suy ra từ orders theo SĐT), phân loại segment, xuất CSV
 │   │   ├── db-settings.ts        # Data access: settings (notification_email, resend_api_key, telegram_bot_token, telegram_chat_id)
-│   │   └── notify.ts             # Gửi email thông báo đơn hàng mới (chủ shop) + email xác nhận (khách hàng) qua Resend API + thông báo Group Telegram qua Telegram Bot API
+│   │   ├── db-payment-methods.ts # Data access: payment_methods (CRUD, ẩn/hiện, slugifyCode) — v2.5.0
+│   │   └── notify.ts             # Gửi email thông báo đơn hàng mới (chủ shop) + email xác nhận (khách hàng) qua Resend API + thông báo Group Telegram qua Telegram Bot API — tên/thông tin ngân hàng tra động theo payment_methods
 │   ├── components/
-│   │   ├── Layout.tsx            # Layout/Header/Footer công khai + hằng số (SĐT, ngân hàng...)
+│   │   ├── Layout.tsx            # Layout/Header/Footer công khai + hằng số (SĐT...) — hằng số ngân hàng đã chuyển sang D1 từ v2.5.0
 │   │   ├── AdminLayout.tsx       # Layout trang quản trị (sidebar + topbar, lọc theo role)
-│   │   ├── OrderModals.tsx       # Modal giỏ hàng + form đặt hàng
-│   │   ├── PaymentMethodFields.tsx  # Component chọn phương thức thanh toán (dùng chung)
-│   │   └── ProductDetailParts.tsx   # QuickOrderButton, PriceBlock...
+│   │   ├── OrderModals.tsx       # Modal giỏ hàng + form đặt hàng (nhận paymentMethods từ D1)
+│   │   ├── PaymentMethodFields.tsx  # Component chọn phương thức thanh toán (dùng chung, render động từ payment_methods)
+│   │   └── ProductDetailParts.tsx   # QuickOrderButton, PriceBlock, QuickOrderFormModal (nhận paymentMethods)...
 │   ├── pages/
 │   │   ├── Home.tsx / About.tsx / Products.tsx / Contact.tsx / Video.tsx / Privacy.tsx / Thanks.tsx
-│   │   ├── products/             # 6 trang chi tiết sản phẩm (prop-based, lấy data từ D1)
+│   │   ├── products/             # 6 trang chi tiết sản phẩm (prop-based, lấy data từ D1, nhận paymentMethods)
 │   │   └── admin/
 │   │       ├── Login.tsx / Dashboard.tsx / Orders.tsx
 │   │       ├── ProductsAdmin.tsx / ProductForm.tsx
 │   │       ├── Customers.tsx / CustomerDetail.tsx  # Danh sách + hồ sơ khách hàng, xuất CSV
 │   │       ├── Staff.tsx / StaffForm.tsx      # Quản lý tài khoản admin/nhân viên
-│   │       └── Settings.tsx                   # Cài đặt thông báo đơn hàng (Resend email + Telegram Group)
+│   │       ├── Settings.tsx                   # Cài đặt thông báo đơn hàng (Resend email + Telegram Group)
+│   │       └── PaymentMethods.tsx / PaymentMethodForm.tsx  # Quản lý phương thức thanh toán (v2.5.0)
 │   └── routes/
 │       ├── order.ts               # POST/GET /api/order (gửi email thông báo sau khi lưu đơn)
 │       ├── contact.ts             # POST /api/contact
@@ -333,14 +368,20 @@ webapp/
 1. Vào trang chủ → chọn **"Sản phẩm"** hoặc bấm thẳng vào 1 sản phẩm
 2. Chọn số lượng → **"Thêm vào giỏ"**, hoặc **"Đặt hàng nhanh"** trên trang chi tiết sản phẩm
 3. Điền thông tin: Họ tên, SĐT, Địa chỉ (Email/Ghi chú không bắt buộc)
-4. **Chọn phương thức thanh toán**: COD hoặc Chuyển khoản ngân hàng
-5. Xác nhận đặt hàng → nhận mã đơn hàng trên trang cảm ơn (nếu chọn chuyển khoản, trang sẽ hiện thông tin ngân hàng để khách chuyển tiền)
+4. **Chọn phương thức thanh toán** (danh sách do Admin cấu hình, ví dụ COD hoặc Chuyển khoản ngân hàng)
+5. Xác nhận đặt hàng → nhận mã đơn hàng trên trang cảm ơn (nếu chọn phương thức có hiển thị thông tin chuyển khoản, trang sẽ hiện thông tin ngân hàng để khách chuyển tiền)
 
 ### Admin / Nhân viên
 1. Vào `/dang-nhap`, đăng nhập bằng tài khoản được cấp
 2. **Admin**: xem dashboard đầy đủ (kèm doanh thu), vào **"Đơn hàng"** để cập nhật trạng thái, vào **"Sản phẩm"** để thêm/sửa/xoá/ẩn-hiện sản phẩm, vào **"Cài đặt"** để cấu hình email nhận thông báo đơn hàng mới
-3. **Nhân viên**: xem dashboard (không có doanh thu), chỉ có quyền vào **"Đơn hàng"** để xem & cập nhật trạng thái — không thấy mục "Sản phẩm"
+3. **Nhân viên**: xem dashboard (không có doanh thu), chỉ có quyền vào **"Đơn hàng"** để xem & cập nhật trạng thái — không thấy mục "Sản phẩm" hay "Thanh toán"
 4. Bấm **"Đăng xuất"** ở góc trên khi xong việc
+
+**Quản lý phương thức thanh toán** (chỉ admin): vào mục **"Thanh toán"** trên sidebar quản trị (`/admin/phuong-thuc-thanh-toan`) để:
+- Thêm phương thức mới (ví dụ "Ví MoMo", "ZaloPay"...) — nhập tên, mô tả, icon
+- Sửa phương thức có sẵn — với phương thức có bật "Hiển thị thông tin chuyển khoản", có thể đổi trực tiếp **Ngân hàng / Số tài khoản / Chủ tài khoản**, áp dụng ngay không cần deploy lại
+- Gạt nút để **ẩn/hiện** phương thức trên form đặt hàng công khai (không xoá dữ liệu)
+- Xoá phương thức không còn dùng — hệ thống sẽ chặn nếu đó là phương thức cuối cùng đang hoạt động (đảm bảo khách luôn có ít nhất 1 lựa chọn thanh toán)
 
 **Tài khoản Admin khởi tạo** (từ migration `0003`):
 - Username: `admin`
@@ -428,12 +469,14 @@ npx wrangler d1 execute hlafreshfarm-production --local --command="INSERT INTO a
   - ⚠️ **Hạn chế cần biết**: vì chưa có bảng `customers` riêng, khách hàng (ở cả module này và widget "Khách hàng mới" trên Dashboard) được suy ra từ **số điện thoại** trong `orders` — nếu 2 người dùng chung SĐT (hiếm) sẽ bị gộp làm 1 khách hàng; nếu khách đổi SĐT sẽ bị tính là khách mới; nếu sau này có tài khoản khách hàng thật nên chuyển sang đếm theo `customer_id`
   - 💡 Có thể mở rộng sau: cho khách tự tạo tài khoản (email/password) để có bảng `customers` chính thức, thêm ghi chú nội bộ (tag/note) cho từng khách, gửi email marketing/khuyến mại theo phân loại VIP
 - 💡 Tồn kho (`stock_quantity`) hiện chỉnh thủ công qua form Sửa sản phẩm, **chưa tự trừ kho khi có đơn hàng mới** — cần bổ sung logic trừ kho tự động nếu muốn theo dõi tồn kho chính xác theo thời gian thực
+- ✅ **Module Phương thức thanh toán đã hoàn thành (v2.5.0)**: Thêm/Sửa/Xoá + ẩn/hiện từng phương thức, tuỳ chỉnh thông tin ngân hàng (Ngân hàng/Số tài khoản/Chủ tài khoản), bảo vệ không cho ẩn/xoá phương thức cuối cùng — toàn bộ luồng khách hàng (form đặt hàng, validate đơn, email, Telegram, trang cảm ơn) và hiển thị ở trang quản trị (Đơn hàng, Khách hàng) đều đã chuyển sang đọc động từ D1 — xem mục 2, 3, 4
+  - 💡 Có thể mở rộng sau: cho phép sắp xếp lại thứ tự phương thức bằng kéo-thả (hiện chỉnh `sort_order` qua form); thêm loại phương thức thanh toán online tự động xác nhận (ví dụ cổng thanh toán VNPay/MoMo) thay cho chuyển khoản thủ công
 
 ## 11. Trạng thái triển khai
 
 | Môi trường | Trạng thái | Ghi chú |
 |---|---|---|
-| Local (sandbox) | ✅ Hoạt động | Build thành công, migration 0001-0006 đã áp dụng D1 local, chạy qua PM2, đã test toàn bộ route công khai + luồng đặt hàng (COD & chuyển khoản) + đăng nhập admin/staff + phân quyền + CRUD sản phẩm (kèm tồn kho) + cập nhật trạng thái đơn hàng + CRUD tài khoản nhân viên + **gửi email thông báo đơn hàng mới (chủ shop) và email xác nhận đơn hàng (khách hàng) qua Resend, từ domain đã xác minh `donhang@hlafreshfarm.com` (đã test gửi thật thành công)** + **thông báo Group Telegram** (form lưu/gửi test đã kiểm tra luồng xử lý đúng, chờ admin nhập Bot Token/Chat ID thật để kích hoạt) + **Dashboard/Tổng quan thiết kế lại (v2.4.1)** với dữ liệu thật từ D1 (KPI, biểu đồ doanh thu 7 ngày, đơn hàng mới nhất, sản phẩm bán chạy, sản phẩm sắp hết hàng — đã kiểm tra cả 2 vai trò admin/staff) + **Module Khách hàng đầy đủ (v2.4.2)**: danh sách/phân loại/tìm kiếm/lọc/sắp xếp/hồ sơ chi tiết/xuất CSV đã test qua curl (danh sách, lọc theo segment, tìm kiếm, sắp xếp, chi tiết khách hàng, xuất CSV toàn bộ và từng khách) và Playwright (console trình duyệt không lỗi) |
+| Local (sandbox) | ✅ Hoạt động | Build thành công, migration 0001-0007 đã áp dụng D1 local, chạy qua PM2, đã test toàn bộ route công khai + luồng đặt hàng (COD & chuyển khoản) + đăng nhập admin/staff + phân quyền + CRUD sản phẩm (kèm tồn kho) + cập nhật trạng thái đơn hàng + CRUD tài khoản nhân viên + **gửi email thông báo đơn hàng mới (chủ shop) và email xác nhận đơn hàng (khách hàng) qua Resend, từ domain đã xác minh `donhang@hlafreshfarm.com` (đã test gửi thật thành công)** + **thông báo Group Telegram** (form lưu/gửi test đã kiểm tra luồng xử lý đúng, chờ admin nhập Bot Token/Chat ID thật để kích hoạt) + **Dashboard/Tổng quan thiết kế lại (v2.4.1)** với dữ liệu thật từ D1 (KPI, biểu đồ doanh thu 7 ngày, đơn hàng mới nhất, sản phẩm bán chạy, sản phẩm sắp hết hàng — đã kiểm tra cả 2 vai trò admin/staff) + **Module Khách hàng đầy đủ (v2.4.2)**: danh sách/phân loại/tìm kiếm/lọc/sắp xếp/hồ sơ chi tiết/xuất CSV đã test qua curl (danh sách, lọc theo segment, tìm kiếm, sắp xếp, chi tiết khách hàng, xuất CSV toàn bộ và từng khách) và Playwright (console trình duyệt không lỗi) + **Module Phương thức thanh toán đầy đủ (v2.5.0)**: CRUD + ẩn/hiện + bảo vệ phương thức cuối cùng đã test qua curl (thêm/sửa/xoá, toggle ẩn/hiện, chặn ẩn/xoá phương thức cuối cùng); toàn bộ luồng khách hàng (`/products`, 6 trang chi tiết sản phẩm, `POST /api/order` với cả mã hợp lệ/không hợp lệ, `/thanks`) và trang quản trị (Đơn hàng, Khách hàng) đã test end-to-end xác nhận đọc đúng dữ liệu động từ D1, không còn hằng số hard-code |
 | Production (Cloudflare Pages) | ❌ Chưa deploy | Chờ chọn phương án deploy — xem [`DEPLOY.md`](./DEPLOY.md) |
 
-**Cập nhật lần cuối**: 2026-07-20
+**Cập nhật lần cuối**: 2026-07-21
