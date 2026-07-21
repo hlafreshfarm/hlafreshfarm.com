@@ -236,3 +236,257 @@ export async function getRevenueSeries(db: D1Database, days = 7): Promise<Revenu
   }
   return series
 }
+
+// ==================== Module "Đơn hàng" (trang /admin/don-hang) ====================
+
+/** Tổng số đơn + số đơn theo từng trạng thái, tính trong 1 khoảng thời gian (where SQL truyền sẵn) */
+export interface OrderPeriodSummary {
+  total: number
+  byStatus: Record<string, number>
+}
+
+async function summarizeOrdersWhere(db: D1Database, whereSql: string): Promise<OrderPeriodSummary> {
+  const { results } = await db
+    .prepare(`SELECT status, COUNT(*) as cnt FROM orders WHERE ${whereSql} GROUP BY status`)
+    .all<{ status: string; cnt: number }>()
+  const byStatus: Record<string, number> = {}
+  let total = 0
+  for (const r of results || []) {
+    byStatus[r.status] = r.cnt
+    total += r.cnt
+  }
+  return { total, byStatus }
+}
+
+/** Số đơn theo trạng thái — TOÀN BỘ thời gian (dùng làm số hiển thị chính trên các KPI card) */
+export async function getOrdersSummaryAllTime(db: D1Database): Promise<OrderPeriodSummary> {
+  return summarizeOrdersWhere(db, '1=1')
+}
+/** Số đơn tạo HÔM NAY, theo trạng thái — dùng để tính % thay đổi cho các card Mới/Đang xử lý/Đang giao */
+export async function getOrdersSummaryToday(db: D1Database): Promise<OrderPeriodSummary> {
+  return summarizeOrdersWhere(db, `date(created_at) = date('now')`)
+}
+/** Số đơn tạo HÔM QUA, theo trạng thái */
+export async function getOrdersSummaryYesterday(db: D1Database): Promise<OrderPeriodSummary> {
+  return summarizeOrdersWhere(db, `date(created_at) = date('now', '-1 day')`)
+}
+/** Số đơn tạo THÁNG NÀY, theo trạng thái — dùng để tính % thay đổi cho các card Tổng/Đã giao/Đã hủy */
+export async function getOrdersSummaryThisMonth(db: D1Database): Promise<OrderPeriodSummary> {
+  return summarizeOrdersWhere(db, `strftime('%Y-%m', created_at) = strftime('%Y-%m', 'now')`)
+}
+/** Số đơn tạo THÁNG TRƯỚC, theo trạng thái */
+export async function getOrdersSummaryLastMonth(db: D1Database): Promise<OrderPeriodSummary> {
+  return summarizeOrdersWhere(db, `strftime('%Y-%m', created_at) = strftime('%Y-%m', 'now', '-1 month')`)
+}
+
+/** Tổng quan doanh thu (toàn bộ đơn, không tính đơn đã hủy) — hiển thị ở panel "Tổng quan doanh thu" */
+export interface RevenueOverview {
+  totalRevenue: number
+  paidRevenue: number // các phương thức khác COD -> coi như đã thanh toán trước
+  unpaidRevenue: number // COD -> thu tiền khi giao, coi như chưa thanh toán
+  avgOrderValue: number
+  orderCount: number
+}
+
+export async function getRevenueOverview(db: D1Database): Promise<RevenueOverview> {
+  const row = await db
+    .prepare(
+      `SELECT
+         COUNT(*) as order_count,
+         COALESCE(SUM(total_amount), 0) as total_revenue,
+         COALESCE(SUM(CASE WHEN payment_method != 'cod' THEN total_amount ELSE 0 END), 0) as paid_revenue,
+         COALESCE(SUM(CASE WHEN payment_method = 'cod' THEN total_amount ELSE 0 END), 0) as unpaid_revenue
+       FROM orders WHERE status != 'huy'`
+    )
+    .first<{ order_count: number; total_revenue: number; paid_revenue: number; unpaid_revenue: number }>()
+
+  const orderCount = row?.order_count || 0
+  const totalRevenue = row?.total_revenue || 0
+  return {
+    totalRevenue,
+    paidRevenue: row?.paid_revenue || 0,
+    unpaidRevenue: row?.unpaid_revenue || 0,
+    orderCount,
+    avgOrderValue: orderCount > 0 ? Math.round(totalRevenue / orderCount) : 0
+  }
+}
+
+/** Các kênh đặt hàng thực tế đang có trong dữ liệu (website / tại quầy...) — dùng cho dropdown lọc */
+export const ORDER_SOURCE_LABELS: Record<string, string> = {
+  website: 'Website',
+  admin: 'Tại quầy (Admin tạo)'
+}
+
+export interface OrderListFilters {
+  status?: string
+  paymentMethod?: string
+  source?: string
+  customerQuery?: string
+  fromDate?: string // YYYY-MM-DD
+  toDate?: string
+  page?: number
+  pageSize?: number
+}
+
+export interface OrderListResult {
+  orders: OrderRow[]
+  total: number
+  page: number
+  pageSize: number
+  totalPages: number
+}
+
+/** Danh sách đơn hàng có lọc + phân trang — dùng cho trang quản trị /admin/don-hang */
+export async function listOrdersFiltered(db: D1Database, filters: OrderListFilters): Promise<OrderListResult> {
+  const conditions: string[] = []
+  const binds: any[] = []
+
+  if (filters.status && (ORDER_STATUSES as readonly string[]).includes(filters.status)) {
+    conditions.push('status = ?')
+    binds.push(filters.status)
+  }
+  if (filters.paymentMethod) {
+    conditions.push('payment_method = ?')
+    binds.push(filters.paymentMethod)
+  }
+  if (filters.source) {
+    conditions.push('source = ?')
+    binds.push(filters.source)
+  }
+  if (filters.customerQuery) {
+    conditions.push('(customer_name LIKE ? OR phone LIKE ? OR order_code LIKE ?)')
+    const q = `%${filters.customerQuery}%`
+    binds.push(q, q, q)
+  }
+  if (filters.fromDate) {
+    conditions.push('date(created_at) >= ?')
+    binds.push(filters.fromDate)
+  }
+  if (filters.toDate) {
+    conditions.push('date(created_at) <= ?')
+    binds.push(filters.toDate)
+  }
+
+  const whereSql = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''
+
+  const countRow = await db
+    .prepare(`SELECT COUNT(*) as cnt FROM orders ${whereSql}`)
+    .bind(...binds)
+    .first<{ cnt: number }>()
+  const total = countRow?.cnt || 0
+
+  const pageSize = filters.pageSize && filters.pageSize > 0 ? filters.pageSize : 10
+  const totalPages = Math.max(1, Math.ceil(total / pageSize))
+  const page = filters.page && filters.page > 0 ? Math.min(filters.page, totalPages) : 1
+  const offset = (page - 1) * pageSize
+
+  const { results } = await db
+    .prepare(`SELECT * FROM orders ${whereSql} ORDER BY created_at DESC LIMIT ? OFFSET ?`)
+    .bind(...binds, pageSize, offset)
+    .all<OrderRow>()
+
+  return { orders: results || [], total, page, pageSize, totalPages }
+}
+
+/** Xuất CSV đơn hàng (tương tự customersToCsv) — mở được đúng dấu tiếng Việt trong Excel (UTF-8 BOM) */
+function csvEscapeOrder(value: string | number | null | undefined): string {
+  const s = value === null || value === undefined ? '' : String(value)
+  if (/[",\n]/.test(s)) return '"' + s.replace(/"/g, '""') + '"'
+  return s
+}
+
+export function ordersToCsv(orders: OrderRow[], paymentLabels: Record<string, string> = {}): string {
+  const headers = [
+    'Ma don hang',
+    'Khach hang',
+    'Dien thoai',
+    'Email',
+    'Dia chi',
+    'So luong SP',
+    'Tong tien (VND)',
+    'Phuong thuc thanh toan',
+    'Kenh dat hang',
+    'Trang thai',
+    'Ngay dat'
+  ]
+  const lines = [headers.map(csvEscapeOrder).join(',')]
+  for (const o of orders) {
+    lines.push(
+      [
+        csvEscapeOrder(o.order_code),
+        csvEscapeOrder(o.customer_name),
+        csvEscapeOrder(o.phone),
+        csvEscapeOrder(o.email || ''),
+        csvEscapeOrder(o.address),
+        csvEscapeOrder(o.total_quantity),
+        csvEscapeOrder(o.total_amount),
+        csvEscapeOrder(paymentLabels[o.payment_method] || o.payment_method),
+        csvEscapeOrder(ORDER_SOURCE_LABELS[o.source || 'website'] || o.source || ''),
+        csvEscapeOrder(ORDER_STATUS_LABELS[o.status as OrderStatus] || o.status),
+        csvEscapeOrder(o.created_at)
+      ].join(',')
+    )
+  }
+  return '\uFEFF' + lines.join('\r\n') + '\r\n'
+}
+
+/** Sinh mã đơn hàng — dùng chung cho cả checkout website và Admin tạo đơn thủ công */
+export function generateOrderCode(): string {
+  const now = new Date()
+  const y = now.getFullYear()
+  const m = String(now.getMonth() + 1).padStart(2, '0')
+  const d = String(now.getDate()).padStart(2, '0')
+  const h = String(now.getHours()).padStart(2, '0')
+  const mi = String(now.getMinutes()).padStart(2, '0')
+  const s = String(now.getSeconds()).padStart(2, '0')
+  const r = String(Math.floor(Math.random() * 1000)).padStart(3, '0')
+  return `HLA-${y}${m}${d}-${h}${mi}${s}-${r}`
+}
+
+export interface CreateManualOrderInput {
+  customer_name: string
+  phone: string
+  email?: string | null
+  address: string
+  note?: string | null
+  payment_method: string
+  status?: OrderStatus
+  items: Array<{ sku: string; product_name: string; price: number; quantity: number }>
+}
+
+/** Admin tạo đơn hàng thủ công (ví dụ khách gọi điện/đặt tại quầy) — source = 'admin' để phân biệt với đơn website */
+export async function createManualOrder(db: D1Database, input: CreateManualOrderInput): Promise<{ id: number; order_code: string }> {
+  const orderCode = generateOrderCode()
+  const totalQuantity = input.items.reduce((sum, it) => sum + it.quantity, 0)
+  const totalAmount = input.items.reduce((sum, it) => sum + it.price * it.quantity, 0)
+
+  const insertOrder = await db
+    .prepare(
+      `INSERT INTO orders (order_code, customer_name, phone, email, address, note, total_quantity, total_amount, source, payment_method, status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'admin', ?, ?)`
+    )
+    .bind(
+      orderCode,
+      input.customer_name,
+      input.phone,
+      input.email || null,
+      input.address,
+      input.note || null,
+      totalQuantity,
+      totalAmount,
+      input.payment_method,
+      input.status || 'moi'
+    )
+    .run()
+
+  const orderId = Number(insertOrder.meta.last_row_id)
+
+  const itemStatements = input.items.map((item) =>
+    db
+      .prepare(`INSERT INTO order_items (order_id, sku, product_name, price, quantity, subtotal) VALUES (?, ?, ?, ?, ?, ?)`)
+      .bind(orderId, item.sku, item.product_name, item.price, item.quantity, item.price * item.quantity)
+  )
+  if (itemStatements.length > 0) await db.batch(itemStatements)
+
+  return { id: orderId, order_code: orderCode }
+}

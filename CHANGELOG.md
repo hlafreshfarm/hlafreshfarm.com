@@ -14,6 +14,42 @@ Tất cả các thay đổi đáng chú ý của dự án **HLA FreshFarm** đư
 
 ---
 
+## [2.5.4] — 2026-07-21
+
+### Thay đổi (Changed) — thiết kế lại toàn bộ module "Đơn hàng" trong Admin Dashboard theo ảnh giao diện tham chiếu
+- **Trang danh sách (`/admin/don-hang`) viết lại hoàn toàn** theo bố cục/phong cách ảnh mockup người dùng cung cấp (dạng SaaS Admin Dashboard hiện đại), đồng nhất với thương hiệu HLA FreshFarm (màu xanh lá chủ đạo, bo góc, khoảng cách, typography sẵn có ở `admin.css`):
+  - **Thanh tab lọc trạng thái** (Tất cả/Mới/Đang xử lý/Đang giao/Đã giao/Đã hủy) kèm số lượng thật từng trạng thái (`orders-toolbar` + `order-tabs`), cùng 2 nút hành động **"Tạo đơn hàng"** và **"Xuất Excel"** ở góc phải toolbar
+  - **6 thẻ KPI** (thay 4 thẻ cũ theo đúng số lượng ảnh mẫu): Tổng đơn hàng, Đơn hàng hôm nay, Đơn hàng hôm qua, Đơn hàng tháng này, Doanh thu tháng này, Đơn đang xử lý — mỗi thẻ có icon màu riêng (xanh/lam/cam/tím/xanh/đỏ) và **% thay đổi so với kỳ trước** (tái dùng logic `pctChange()` từ Dashboard)
+  - **Bảng đơn hàng** đúng 8 cột theo mẫu: checkbox chọn dòng, Mã đơn hàng, Khách hàng (kèm SĐT), Ngày đặt, Tổng tiền, Thanh toán (badge), Trạng thái (badge màu theo trạng thái), Thao tác (xem chi tiết) — kèm **phân trang thật** (`orders-pagination`, chọn số dòng/trang)
+  - **Sidebar phải 3 thẻ** đúng bố cục mẫu: **"Bộ lọc"** (tìm khách hàng, lọc theo phương thức thanh toán, khoảng ngày đặt), **"Tổng quan doanh thu"** (tổng doanh thu/đã thanh toán/chưa thanh toán/giá trị đơn trung bình — số liệu thật từ D1, loại trừ đơn đã hủy), **"Hỗ trợ"** (nút gọi ngay tới hotline `0972 726 829`)
+- **Nguyên tắc "không dùng dữ liệu giả" được ưu tiên hơn việc bám số liệu lớn trong ảnh mẫu**: toàn bộ 6 số KPI, số trong tab lọc, và khối "Tổng quan doanh thu" đều truy vấn **thật từ D1** tại thời điểm tải trang (ví dụ tổng đơn hàng thật hiện tại là 4, không phải số ảo "1.248" như ảnh tham khảo) — đúng yêu cầu "Không sử dụng dữ liệu giả quá xa với ngành hàng của HLA FreshFarm"
+- **Diễn giải lại bộ lọc "Phương thức giao hàng" trong ảnh mẫu** thành **"Kênh đặt hàng"** (Website / Tại quầy - Admin tạo), dùng ngay cột `source` đã có sẵn trong bảng `orders` — không phát sinh cột/schema mới không cần thiết
+- **Suy luận trạng thái thanh toán** (chưa có cột riêng trong schema): `payment_method != 'cod'` → badge xanh "Đã thanh toán"; `payment_method = 'cod'` → badge xám mặc định — đúng bản chất nghiệp vụ COD/chuyển khoản hiện tại của shop
+
+### Thêm mới (Added)
+- **Tạo đơn hàng thủ công từ Admin** (`/admin/don-hang/tao-moi`, GET hiển thị form + POST xử lý) — phục vụ trường hợp Admin/Nhân viên nhận đơn qua điện thoại/tại quầy: chọn sản phẩm từ danh sách sản phẩm đang bán, nhập số lượng (JS thuần tính tổng tiền theo thời gian thực, không cần build step), điền thông tin khách hàng + phương thức thanh toán + trạng thái khởi tạo; đơn tạo từ đây được gắn `source='admin'` để phân biệt với đơn khách tự đặt qua website (`source='website'`)
+- **Trang chi tiết đơn hàng** (`/admin/don-hang/:id`) — xem đầy đủ thông tin khách hàng, danh sách sản phẩm trong đơn kèm tổng tiền, và **cập nhật trạng thái ngay tại trang chi tiết** (trước đây chỉ đổi được trực tiếp trên dòng bảng ở trang danh sách); có khối "Liên hệ khách hàng" với nút gọi điện (`tel:`) và link nhanh tới hồ sơ khách hàng (module Khách hàng)
+- **Xuất Excel/CSV đơn hàng** (`/admin/don-hang/xuat-file`, giữ nguyên bộ lọc đang áp dụng) — file CSV có UTF-8 BOM để Excel hiển thị đúng dấu tiếng Việt, gồm: Mã đơn hàng, Khách hàng, Điện thoại, Email, Địa chỉ, Số lượng SP, Tổng tiền, Phương thức thanh toán, Kênh đặt hàng, Trạng thái, Ngày đặt
+- **Hàm mới trong `src/lib/db-orders.ts`**: `getOrdersSummaryAllTime/Today/Yesterday/ThisMonth/LastMonth()` (đếm đơn theo từng trạng thái + tổng, cho từng khoảng thời gian), `getRevenueOverview()` (tổng doanh thu/đã thanh toán/chưa thanh toán/giá trị đơn TB, loại trừ đơn hủy), `listOrdersFiltered()` (lọc theo trạng thái/phương thức thanh toán/kênh/tên-SĐT khách/khoảng ngày + phân trang), `ordersToCsv()`, `createManualOrder()`, `generateOrderCode()`
+- **File mới**: `src/pages/admin/OrderDetail.tsx` (trang chi tiết đơn hàng), `src/pages/admin/OrderForm.tsx` (form tạo đơn hàng thủ công)
+- **CSS mới trong `admin.css`**: toàn bộ class phục vụ module Đơn hàng mới (`.order-tabs`, `.orders-kpi-grid`, `.orders-main-grid`, `.orders-sidebar`, `.orders-table`, `.orders-pagination`, `.admin-side-card`, `.order-detail-grid`, `.order-info-grid`, `.order-item-row`, v.v.) kèm responsive đầy đủ cho Tablet (≤1100px) và Mobile (≤768px)
+
+### Thay đổi hành vi (Behavior change)
+- `POST /admin/don-hang/:id/trang-thai`: sau khi cập nhật trạng thái, nay **chuyển hướng về trang chi tiết đơn hàng** (`/admin/don-hang/:id`) thay vì về trang danh sách như trước — phù hợp với luồng mới khi trạng thái được đổi từ trang chi tiết
+
+### Đã kiểm tra (Verified)
+- `npm run build` — thành công, `dist/_worker.js` 293.01 kB (gzip 68.90 kB)
+- Curl (đăng nhập admin): `/admin/don-hang` và `/admin/don-hang?status=moi` — HTTP 200, đủ marker giao diện mới (tab trạng thái, 6 thẻ KPI, bảng đúng 8 cột, 3 thẻ sidebar), lọc theo trạng thái trả đúng số lượng đơn khớp dữ liệu D1 thật
+- Curl: `/admin/don-hang/:id` (đơn thật + đơn tạo test) — hiển thị đúng thông tin, đúng danh sách sản phẩm
+- Curl: `/admin/don-hang/xuat-file` — trả CSV đúng `Content-Type`, BOM, đúng dữ liệu, giữ nguyên bộ lọc
+- Curl: `GET /admin/don-hang/tao-moi` — HTTP 200, form hiển thị đúng sản phẩm + phương thức thanh toán đang hoạt động; `POST /admin/don-hang/tao-moi` (đơn test 2 x Nhang Vetiver) — tạo đúng đơn `source='admin'`, tổng tiền khớp, redirect 302 tới trang chi tiết
+- Curl: `POST /admin/don-hang/:id/trang-thai` (đổi trạng thái đơn test) — cập nhật đúng D1, redirect 302 về trang chi tiết
+- Xoá sạch dữ liệu đơn hàng test (order + order_items) khỏi D1 sau khi kiểm tra xong
+- Regression: toàn bộ trang admin khác (`/admin`, `/admin/san-pham`, `/admin/khach-hang`, `/admin/phuong-thuc-thanh-toan`, `/admin/nhan-vien`, `/admin/cai-dat`) và trang công khai (`/`, `/about`, `/products`, `/contact`) — vẫn đều HTTP 200, không có regression
+- `pm2 logs --nostream` — không có lỗi mới phát sinh (chỉ có warning Telegram Unauthorized đã biết từ trước, không liên quan module này)
+
+---
+
 ## [2.5.3] — 2026-07-21
 
 ### Thay đổi (Changed) — đồng bộ giao diện trang `/contact` đúng theo file thiết kế mẫu `contact.html`

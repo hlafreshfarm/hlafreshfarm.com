@@ -147,6 +147,7 @@ body { margin: 0; font-family: 'Inter', system-ui, -apple-system, sans-serif; ba
 .admin-kpi-icon.icon-orange { background: #fef3c7; color: #b45309; }
 .admin-kpi-icon.icon-blue { background: #dbeafe; color: #1d4ed8; }
 .admin-kpi-icon.icon-red { background: #fee2e2; color: #b91c1c; }
+.admin-kpi-icon.icon-purple { background: #ede9fe; color: #6d28d9; }
 .admin-kpi-value { font-size: 1.65rem; font-weight: 800; color: var(--text-main); }
 .admin-kpi-value.locked { font-size: 0.95rem; font-weight: 600; color: #9ca3af; }
 .admin-kpi-trend { font-size: 0.78rem; font-weight: 700; display: inline-flex; align-items: center; gap: 0.3rem; }
@@ -318,10 +319,116 @@ body { margin: 0; font-family: 'Inter', system-ui, -apple-system, sans-serif; ba
 .admin-btn-danger:disabled { opacity: 0.4; cursor: not-allowed; }
 .admin-btn-danger:disabled:hover { background: #fef2f2; }
 
+/* ==================== Đơn hàng: tabs, KPI 6-cột, bảng, phân trang, sidebar phải ==================== */
+.orders-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.25rem; }
+.order-tabs { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; background: var(--card-white); padding: 0.35rem; border-radius: 0.75rem; border: 1px solid var(--border-soft); }
+.order-tab {
+  display: inline-flex; align-items: center; gap: 0.4rem;
+  padding: 0.5rem 0.95rem; border-radius: 0.6rem; font-size: 0.83rem; font-weight: 600;
+  color: var(--text-muted); text-decoration: none; white-space: nowrap; transition: all 0.15s ease;
+}
+.order-tab:hover { background: var(--brand-green-light); color: var(--brand-green-dark); }
+.order-tab.active { background: var(--brand-green); color: white; box-shadow: 0 2px 8px rgba(76,175,80,0.3); }
+.order-tab-count {
+  background: rgba(0,0,0,0.08); color: inherit; font-size: 0.7rem; font-weight: 700;
+  padding: 0.05rem 0.4rem; border-radius: 999px; min-width: 1.3rem; text-align: center;
+}
+.order-tab.active .order-tab-count { background: rgba(255,255,255,0.25); }
+.orders-toolbar-actions { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+
+.orders-kpi-grid { grid-template-columns: repeat(6, 1fr); }
+.orders-kpi-grid .admin-kpi-card { padding: 1.1rem 1.15rem; gap: 0.55rem; }
+.orders-kpi-grid .admin-kpi-value { font-size: 1.4rem; }
+.orders-kpi-grid .admin-kpi-icon { width: 2.3rem; height: 2.3rem; font-size: 1rem; }
+
+.orders-main-grid { display: grid; grid-template-columns: 1fr 320px; gap: 1.15rem; align-items: start; }
+.orders-sidebar { display: flex; flex-direction: column; gap: 1.15rem; }
+
+.orders-table th, .orders-table td { white-space: nowrap; }
+.orders-table td:nth-child(3) { white-space: normal; }
+
+.pm-badge.pm-badge-paid { background: var(--brand-green-light); color: var(--brand-green-dark); }
+
+.order-actions { display: flex; align-items: center; gap: 0.4rem; }
+.order-action-btn {
+  width: 1.9rem; height: 1.9rem; border-radius: 0.5rem; display: inline-flex; align-items: center; justify-content: center;
+  background: var(--bg-app); color: var(--text-muted); text-decoration: none; font-size: 0.8rem; flex-shrink: 0;
+}
+.order-action-btn:hover { background: var(--brand-green-light); color: var(--brand-green-dark); }
+
+.orders-pagination {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem;
+  padding: 1rem 1.4rem; border-top: 1px solid var(--border-soft);
+}
+.orders-pagination-info { font-size: 0.8rem; color: var(--text-muted); }
+.orders-pagination-pages { display: flex; align-items: center; gap: 0.3rem; }
+.page-btn {
+  min-width: 2rem; height: 2rem; padding: 0 0.4rem; border-radius: 0.5rem;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 0.8rem; font-weight: 600; color: var(--text-main); text-decoration: none; background: var(--bg-app);
+}
+.page-btn:hover { background: var(--brand-green-light); color: var(--brand-green-dark); }
+.page-btn.active { background: var(--brand-green); color: white; }
+.page-btn.disabled { opacity: 0.4; pointer-events: none; }
+.page-ellipsis { color: var(--text-muted); padding: 0 0.15rem; font-size: 0.8rem; }
+.orders-pagesize-form select { min-width: 90px; }
+
+/* Sidebar cards dùng chung: Bộ lọc / Tổng quan doanh thu / Hỗ trợ */
+.admin-side-card {
+  background: var(--card-white); border-radius: 1rem; border: 1px solid var(--border-soft);
+  box-shadow: 0 1px 2px rgba(0,0,0,0.04); padding: 1.25rem 1.3rem; margin-bottom: 1.15rem;
+}
+.admin-side-card:last-child { margin-bottom: 0; }
+.admin-side-card-title { font-weight: 700; color: var(--text-main); font-size: 0.95rem; margin-bottom: 1rem; display: block; }
+.admin-side-card-title-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
+.admin-side-card-title-row .admin-side-card-title { margin-bottom: 0; }
+.admin-side-card .admin-form-group { margin-bottom: 0.9rem; }
+.admin-side-card .admin-form-group label { font-size: 0.8rem; }
+.admin-side-card select, .admin-side-card input { font-size: 0.85rem; }
+
+.revenue-overview-row {
+  display: flex; align-items: center; justify-content: space-between; font-size: 0.85rem;
+  padding: 0.6rem 0; border-bottom: 1px dashed var(--border-soft); color: var(--text-muted);
+}
+.revenue-overview-row:last-child { border-bottom: none; padding-bottom: 0; }
+.revenue-overview-row strong { color: var(--text-main); font-size: 0.9rem; }
+
+.support-card { text-align: center; }
+.support-card-icon {
+  width: 3rem; height: 3rem; border-radius: 50%; background: var(--brand-green-light); color: var(--brand-green-dark);
+  display: flex; align-items: center; justify-content: center; font-size: 1.2rem; margin: 0 auto 0.75rem;
+}
+.support-card p { font-size: 0.82rem; color: var(--text-muted); margin: 0 0 1rem; }
+
+/* Trang chi tiết đơn hàng */
+.order-detail-grid { display: grid; grid-template-columns: 1fr 300px; gap: 1.15rem; align-items: start; }
+.order-info-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.1rem; }
+.order-info-full { grid-column: 1 / -1; }
+.order-info-label { font-size: 0.72rem; color: var(--text-muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 0.25rem; }
+.order-info-value { font-size: 0.92rem; color: var(--text-main); font-weight: 600; }
+
+/* Trang tạo đơn hàng thủ công */
+.order-item-row {
+  display: grid; grid-template-columns: 1fr 90px 110px 2.4rem; gap: 0.6rem; align-items: center;
+  padding: 0.6rem 0; border-bottom: 1px solid var(--border-soft);
+}
+.order-item-row .oi-select, .order-item-row .oi-qty {
+  padding: 0.5rem 0.6rem; border: 1.5px solid #e5e7eb; border-radius: 0.5rem; font-size: 0.85rem;
+}
+.order-item-row .oi-subtotal { font-weight: 700; color: #2f7d32; text-align: right; font-size: 0.85rem; }
+.order-form-total {
+  margin-top: 1.25rem; padding: 1rem 1.25rem; background: var(--brand-green-light); border-radius: 0.75rem;
+  text-align: right; font-size: 0.95rem; color: var(--text-main);
+}
+.order-form-total strong { font-size: 1.2rem; color: var(--brand-green-dark); }
+
 @media (max-width: 1100px) {
   .admin-kpi-grid { grid-template-columns: repeat(2, 1fr); }
   .admin-dash-row { grid-template-columns: 1fr; }
   .admin-dash-row-2col { grid-template-columns: 1fr; }
+  .orders-kpi-grid { grid-template-columns: repeat(3, 1fr); }
+  .orders-main-grid { grid-template-columns: 1fr; }
+  .order-detail-grid { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 768px) {
@@ -342,4 +449,13 @@ body { margin: 0; font-family: 'Inter', system-ui, -apple-system, sans-serif; ba
   .admin-filter-bar { flex-direction: column; align-items: stretch; }
   .admin-filter-search { max-width: none; }
   .customer-profile-card { flex-direction: column; align-items: flex-start; text-align: left; }
+  .orders-kpi-grid { grid-template-columns: repeat(2, 1fr); }
+  .orders-toolbar { flex-direction: column; align-items: stretch; }
+  .orders-toolbar-actions { justify-content: stretch; }
+  .orders-toolbar-actions .admin-btn { flex: 1; justify-content: center; }
+  .order-tabs { overflow-x: auto; }
+  .order-info-grid { grid-template-columns: 1fr; }
+  .order-item-row { grid-template-columns: 1fr; gap: 0.4rem; }
+  .order-item-row .oi-subtotal { text-align: left; }
+  .orders-pagination { flex-direction: column; align-items: stretch; text-align: center; }
 }

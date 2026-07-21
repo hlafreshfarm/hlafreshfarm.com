@@ -44,7 +44,15 @@ Dự án bắt đầu là bản **viết lại full-stack** từ website tĩnh g
   - **Sản phẩm bán chạy** — bảng kèm ảnh, danh mục, số lượng đã bán, doanh thu
   - **Sản phẩm sắp hết hàng** — bảng kèm ảnh, tồn kho hiện tại, ngưỡng tối thiểu, pill trạng thái (Sắp hết/Thấp/Đủ hàng) — dựa trên 2 cột mới `stock_quantity`, `stock_min` thêm vào bảng `products`
   - Sidebar/Header dùng chung (`AdminLayout.tsx`) cũng được thiết kế lại: sidebar nền trắng + accent xanh lá, header có avatar + vai trò, chuông thông báo có badge số đơn mới, responsive rút gọn thành menu ẩn/hiện trên mobile
-- ✅ Quản lý đơn hàng (`/admin/don-hang`): danh sách đơn hàng, chi tiết sản phẩm trong đơn, **cập nhật trạng thái** theo luồng `mới → đang xử lý → đang giao → đã giao / đã hủy`
+- ✅ **Module Đơn hàng (`/admin/don-hang`) thiết kế lại hoàn toàn theo ảnh giao diện tham chiếu (v2.5.4)** — phong cách SaaS Admin Dashboard hiện đại, đồng nhất thương hiệu HLA FreshFarm:
+  - **Thanh tab lọc trạng thái** (Tất cả/Mới/Đang xử lý/Đang giao/Đã giao/Đã hủy) kèm số lượng thật, cùng 2 nút **"Tạo đơn hàng"** và **"Xuất Excel"**
+  - **6 thẻ KPI** (Tổng đơn hàng, Đơn hàng hôm nay, Đơn hàng hôm qua, Đơn hàng tháng này, Doanh thu tháng này, Đơn đang xử lý) — số liệu thật từ D1, kèm % thay đổi so với kỳ trước
+  - **Bảng đơn hàng** đủ 8 cột (checkbox, Mã đơn hàng, Khách hàng, Ngày đặt, Tổng tiền, Thanh toán, Trạng thái, Thao tác) kèm **phân trang thật**
+  - **Sidebar phải 3 thẻ**: Bộ lọc (tìm khách hàng, phương thức thanh toán, khoảng ngày), Tổng quan doanh thu (tổng/đã thanh toán/chưa thanh toán/giá trị đơn TB), Hỗ trợ (gọi hotline)
+  - **Tạo đơn hàng thủ công** (`/admin/don-hang/tao-moi`) — cho đơn nhận qua điện thoại/tại quầy, gắn `source='admin'` để phân biệt với đơn khách tự đặt (`source='website'`)
+  - **Trang chi tiết đơn hàng** (`/admin/don-hang/:id`) — xem đầy đủ thông tin + sản phẩm + **cập nhật trạng thái ngay tại trang chi tiết**, có nút gọi điện khách hàng và link tới hồ sơ khách hàng
+  - **Xuất Excel/CSV** (`/admin/don-hang/xuat-file`, giữ nguyên bộ lọc, UTF-8 BOM cho Excel hiển thị đúng tiếng Việt)
+  - Bộ lọc "Kênh đặt hàng" (Website/Tại quầy) dùng cột `source` có sẵn; trạng thái thanh toán được suy luận từ `payment_method` (khác `cod` = đã thanh toán) — xem chi tiết `CHANGELOG.md`
 - ✅ Quản lý sản phẩm (`/admin/san-pham`, chỉ admin): danh sách, thêm mới, sửa, xoá, **bật/tắt hiển thị** (ẩn khỏi site công khai nhưng không xoá dữ liệu)
 - ✅ **Module Phương thức thanh toán** (`/admin/phuong-thuc-thanh-toan`, chỉ admin — **v2.5.0**): quản lý toàn bộ phương thức thanh toán trực tiếp trên UI, thay cho việc hard-code cố định `COD`/`Chuyển khoản ngân hàng SHB` như trước
   - **Thêm/Sửa/Xoá** phương thức thanh toán: tên, mô tả, icon (Font Awesome), thứ tự hiển thị
@@ -117,8 +125,11 @@ Dự án bắt đầu là bản **viết lại full-stack** từ website tĩnh g
 | Path | Method | Vai trò | Mô tả |
 |---|---|---|---|
 | `/admin` | GET | admin, staff | Dashboard (doanh thu chỉ hiện cho admin) |
-| `/admin/don-hang` | GET | admin, staff | Danh sách đơn hàng |
-| `/admin/don-hang/:id/trang-thai` | POST | admin, staff | Cập nhật trạng thái đơn hàng |
+| `/admin/don-hang` | GET | admin, staff | Danh sách đơn hàng (query: `status`, `payment_method`, `q` tìm khách, `from`/`to` khoảng ngày, `page`, `page_size`) — v2.5.4 |
+| `/admin/don-hang/xuat-file` | GET | admin, staff | Xuất CSV danh sách đơn hàng đang lọc (giữ nguyên query filter) — v2.5.4 |
+| `/admin/don-hang/tao-moi` | GET/POST | admin, staff | Tạo đơn hàng thủ công (chọn sản phẩm + thông tin khách hàng) — v2.5.4 |
+| `/admin/don-hang/:id` | GET | admin, staff | Chi tiết đơn hàng (thông tin khách, sản phẩm, cập nhật trạng thái) — v2.5.4 |
+| `/admin/don-hang/:id/trang-thai` | POST | admin, staff | Cập nhật trạng thái đơn hàng (redirect về trang chi tiết) |
 | `/admin/san-pham` | GET | **admin only** | Danh sách sản phẩm (quản lý) |
 | `/admin/san-pham/them` | GET/POST | **admin only** | Thêm sản phẩm mới |
 | `/admin/san-pham/:id/sua` | GET/POST | **admin only** | Sửa sản phẩm |
@@ -207,7 +218,7 @@ orders
 ├── note             TEXT
 ├── total_quantity   INTEGER NOT NULL DEFAULT 0
 ├── total_amount     INTEGER NOT NULL DEFAULT 0
-├── source           TEXT DEFAULT 'website'
+├── source           TEXT DEFAULT 'website'          -- 'website' (khách tự đặt) | 'admin' (Admin/Nhân viên tạo thủ công, v2.5.4) — hiển thị dạng "Kênh đặt hàng" ở /admin/don-hang
 ├── payment_method   TEXT NOT NULL DEFAULT 'cod'   -- mã (code) tham chiếu payment_methods.code, ví dụ 'cod' | 'bank_transfer'
 ├── status           TEXT NOT NULL DEFAULT 'moi'   -- moi | dang_xu_ly | dang_giao | da_giao | huy
 └── created_at       DATETIME DEFAULT CURRENT_TIMESTAMP
@@ -347,7 +358,8 @@ webapp/
 │   │   ├── Home.tsx / About.tsx / Products.tsx / Contact.tsx / Video.tsx / Privacy.tsx / Thanks.tsx
 │   │   ├── products/             # 6 trang chi tiết sản phẩm (prop-based, lấy data từ D1, nhận paymentMethods)
 │   │   └── admin/
-│   │       ├── Login.tsx / Dashboard.tsx / Orders.tsx
+│   │       ├── Login.tsx / Dashboard.tsx
+│   │       ├── Orders.tsx / OrderDetail.tsx / OrderForm.tsx   # Module Đơn hàng — thiết kế lại v2.5.4
 │   │       ├── ProductsAdmin.tsx / ProductForm.tsx
 │   │       ├── Customers.tsx / CustomerDetail.tsx  # Danh sách + hồ sơ khách hàng, xuất CSV
 │   │       ├── Staff.tsx / StaffForm.tsx      # Quản lý tài khoản admin/nhân viên
@@ -468,7 +480,7 @@ npx wrangler d1 execute hlafreshfarm-production --local --command="INSERT INTO a
 - 💡 Có thể thêm rate-limit ở tầng server (hiện chỉ có ở client) để chống spam triệt để hơn
 - 💡 Có thể thêm ảnh sản phẩm dạng WebP responsive (`srcset`) để tối ưu tốc độ tải trên di động
 - 💡 Có thể thêm log lịch sử thay đổi trạng thái đơn hàng (ai đổi, khi nào)
-- ✅ Dashboard/Tổng quan đã được thiết kế lại chuyên nghiệp hơn (v2.4.1) theo mockup tham khảo — **các trang quản trị khác (Đơn hàng, Sản phẩm, Nhân viên, Cài đặt) vẫn dùng giao diện cũ**, chưa được đồng bộ theo phong cách mới; nên làm tiếp ở phiên bản sau để toàn bộ admin panel nhất quán
+- ✅ Dashboard/Tổng quan đã được thiết kế lại chuyên nghiệp hơn (v2.4.1), Đơn hàng đã được thiết kế lại theo ảnh tham chiếu (v2.5.4) theo mockup tham khảo — **các trang quản trị còn lại (Sản phẩm, Nhân viên, Cài đặt) vẫn dùng giao diện cũ**, chưa được đồng bộ theo phong cách mới; nên làm tiếp ở phiên bản sau để toàn bộ admin panel nhất quán
 - ✅ **Module Khách hàng đầy đủ đã hoàn thành (v2.4.2)**: danh sách + phân loại (VIP/Thân thiết/Mới/Không hoạt động) + tìm kiếm/lọc/sắp xếp + hồ sơ chi tiết (lịch sử đơn hàng) + xuất CSV — xem mục 2 và 3
   - ⚠️ **Hạn chế cần biết**: vì chưa có bảng `customers` riêng, khách hàng (ở cả module này và widget "Khách hàng mới" trên Dashboard) được suy ra từ **số điện thoại** trong `orders` — nếu 2 người dùng chung SĐT (hiếm) sẽ bị gộp làm 1 khách hàng; nếu khách đổi SĐT sẽ bị tính là khách mới; nếu sau này có tài khoản khách hàng thật nên chuyển sang đếm theo `customer_id`
   - 💡 Có thể mở rộng sau: cho khách tự tạo tài khoản (email/password) để có bảng `customers` chính thức, thêm ghi chú nội bộ (tag/note) cho từng khách, gửi email marketing/khuyến mại theo phân loại VIP
@@ -476,12 +488,14 @@ npx wrangler d1 execute hlafreshfarm-production --local --command="INSERT INTO a
 - ✅ **Module Phương thức thanh toán đã hoàn thành (v2.5.0)**: Thêm/Sửa/Xoá + ẩn/hiện từng phương thức, tuỳ chỉnh thông tin ngân hàng (Ngân hàng/Số tài khoản/Chủ tài khoản), bảo vệ không cho ẩn/xoá phương thức cuối cùng — toàn bộ luồng khách hàng (form đặt hàng, validate đơn, email, Telegram, trang cảm ơn) và hiển thị ở trang quản trị (Đơn hàng, Khách hàng) đều đã chuyển sang đọc động từ D1 — xem mục 2, 3, 4
   - 💡 Có thể mở rộng sau: cho phép sắp xếp lại thứ tự phương thức bằng kéo-thả (hiện chỉnh `sort_order` qua form); thêm loại phương thức thanh toán online tự động xác nhận (ví dụ cổng thanh toán VNPay/MoMo) thay cho chuyển khoản thủ công
 - ✅ **Giao diện `/contact` + thông báo liên hệ mới đã hoàn thành (v2.5.3)**: đồng bộ giao diện đúng theo `contact.html` (breadcrumb, section trích dẫn, 3 thẻ "liên hệ về điều gì", form tách section riêng, 3 thẻ liên hệ trực tiếp, bản đồ embed, section "Chúng tôi là ai", CTA 2 nút), và `POST /api/contact` giờ tự động gửi email (Resend) + tin nhắn Telegram tới Admin/Nhân viên mỗi khi có người liên hệ, tái sử dụng đúng hạ tầng của thông báo đơn hàng — xem mục 2
+- ✅ **Module Đơn hàng thiết kế lại hoàn toàn (v2.5.4)**: giao diện đúng theo ảnh tham chiếu SaaS Admin Dashboard (tab trạng thái, 6 KPI, bảng + phân trang, sidebar Bộ lọc/Doanh thu/Hỗ trợ), thêm tạo đơn hàng thủ công, trang chi tiết đơn hàng, xuất Excel/CSV — toàn bộ số liệu lấy thật từ D1, không dùng số liệu giả trong ảnh mẫu — xem mục 2, 3
+  - 💡 Đơn hàng tạo thủ công từ Admin (`source='admin'`) hiện **chưa gửi email/Telegram thông báo** (khác với đơn khách tự đặt qua website) — vì Admin đã biết ngay lúc tạo; có thể bổ sung sau nếu cần thông báo cho Nhân viên khác biết
 
 ## 11. Trạng thái triển khai
 
 | Môi trường | Trạng thái | Ghi chú |
 |---|---|---|
-| Local (sandbox) | ✅ Hoạt động | Build thành công, migration 0001-0007 đã áp dụng D1 local, chạy qua PM2, đã test toàn bộ route công khai + luồng đặt hàng (COD & chuyển khoản) + đăng nhập admin/staff + phân quyền + CRUD sản phẩm (kèm tồn kho) + cập nhật trạng thái đơn hàng + CRUD tài khoản nhân viên + **gửi email thông báo đơn hàng mới (chủ shop) và email xác nhận đơn hàng (khách hàng) qua Resend, từ domain đã xác minh `donhang@hlafreshfarm.com` (đã test gửi thật thành công)** + **thông báo Group Telegram** (form lưu/gửi test đã kiểm tra luồng xử lý đúng, chờ admin nhập Bot Token/Chat ID thật để kích hoạt) + **Dashboard/Tổng quan thiết kế lại (v2.4.1)** với dữ liệu thật từ D1 (KPI, biểu đồ doanh thu 7 ngày, đơn hàng mới nhất, sản phẩm bán chạy, sản phẩm sắp hết hàng — đã kiểm tra cả 2 vai trò admin/staff) + **Module Khách hàng đầy đủ (v2.4.2)**: danh sách/phân loại/tìm kiếm/lọc/sắp xếp/hồ sơ chi tiết/xuất CSV đã test qua curl (danh sách, lọc theo segment, tìm kiếm, sắp xếp, chi tiết khách hàng, xuất CSV toàn bộ và từng khách) và Playwright (console trình duyệt không lỗi) + **Module Phương thức thanh toán đầy đủ (v2.5.0)**: CRUD + ẩn/hiện + bảo vệ phương thức cuối cùng đã test qua curl (thêm/sửa/xoá, toggle ẩn/hiện, chặn ẩn/xoá phương thức cuối cùng); toàn bộ luồng khách hàng (`/products`, 6 trang chi tiết sản phẩm, `POST /api/order` với cả mã hợp lệ/không hợp lệ, `/thanks`) và trang quản trị (Đơn hàng, Khách hàng) đã test end-to-end xác nhận đọc đúng dữ liệu động từ D1, không còn hằng số hard-code + **giao diện `/contact` đồng bộ theo mẫu và thông báo liên hệ mới (v2.5.3)**: đã test `POST /api/contact` end-to-end — lưu D1 thành công, gửi email qua Resend thành công, gọi Telegram đúng luồng (chỉ báo lỗi Bot Token do cấu hình sẵn có, không phải lỗi code) |
+| Local (sandbox) | ✅ Hoạt động | Build thành công, migration 0001-0007 đã áp dụng D1 local, chạy qua PM2, đã test toàn bộ route công khai + luồng đặt hàng (COD & chuyển khoản) + đăng nhập admin/staff + phân quyền + CRUD sản phẩm (kèm tồn kho) + cập nhật trạng thái đơn hàng + CRUD tài khoản nhân viên + **gửi email thông báo đơn hàng mới (chủ shop) và email xác nhận đơn hàng (khách hàng) qua Resend, từ domain đã xác minh `donhang@hlafreshfarm.com` (đã test gửi thật thành công)** + **thông báo Group Telegram** (form lưu/gửi test đã kiểm tra luồng xử lý đúng, chờ admin nhập Bot Token/Chat ID thật để kích hoạt) + **Dashboard/Tổng quan thiết kế lại (v2.4.1)** với dữ liệu thật từ D1 (KPI, biểu đồ doanh thu 7 ngày, đơn hàng mới nhất, sản phẩm bán chạy, sản phẩm sắp hết hàng — đã kiểm tra cả 2 vai trò admin/staff) + **Module Khách hàng đầy đủ (v2.4.2)**: danh sách/phân loại/tìm kiếm/lọc/sắp xếp/hồ sơ chi tiết/xuất CSV đã test qua curl (danh sách, lọc theo segment, tìm kiếm, sắp xếp, chi tiết khách hàng, xuất CSV toàn bộ và từng khách) và Playwright (console trình duyệt không lỗi) + **Module Phương thức thanh toán đầy đủ (v2.5.0)**: CRUD + ẩn/hiện + bảo vệ phương thức cuối cùng đã test qua curl (thêm/sửa/xoá, toggle ẩn/hiện, chặn ẩn/xoá phương thức cuối cùng); toàn bộ luồng khách hàng (`/products`, 6 trang chi tiết sản phẩm, `POST /api/order` với cả mã hợp lệ/không hợp lệ, `/thanks`) và trang quản trị (Đơn hàng, Khách hàng) đã test end-to-end xác nhận đọc đúng dữ liệu động từ D1, không còn hằng số hard-code + **giao diện `/contact` đồng bộ theo mẫu và thông báo liên hệ mới (v2.5.3)**: đã test `POST /api/contact` end-to-end — lưu D1 thành công, gửi email qua Resend thành công, gọi Telegram đúng luồng (chỉ báo lỗi Bot Token do cấu hình sẵn có, không phải lỗi code) + **Module Đơn hàng thiết kế lại theo ảnh tham chiếu (v2.5.4)**: đã test qua curl toàn bộ luồng mới — danh sách + lọc theo trạng thái/khách hàng, chi tiết đơn hàng, xuất CSV, tạo đơn hàng thủ công (`source='admin'`), cập nhật trạng thái từ trang chi tiết; số liệu 6 KPI + tab trạng thái + tổng quan doanh thu đều khớp dữ liệu D1 thật; đã dọn sạch dữ liệu đơn hàng test; regression toàn bộ trang admin + công khai khác vẫn HTTP 200 |
 | Production (Cloudflare Pages) | ❌ Chưa deploy | Chờ chọn phương án deploy — xem [`DEPLOY.md`](./DEPLOY.md) |
 
 **Cập nhật lần cuối**: 2026-07-21

@@ -3,6 +3,8 @@ import type { Bindings, Variables } from '../index'
 import { requireAuth, requireAdmin } from '../middleware/auth'
 import { Dashboard } from '../pages/admin/Dashboard'
 import { OrdersPage } from '../pages/admin/Orders'
+import { OrderDetailPage } from '../pages/admin/OrderDetail'
+import { OrderFormPage } from '../pages/admin/OrderForm'
 import { ProductsAdminPage } from '../pages/admin/ProductsAdmin'
 import { ProductFormPage } from '../pages/admin/ProductForm'
 import { StaffPage } from '../pages/admin/Staff'
@@ -15,6 +17,8 @@ import { PaymentMethodFormPage } from '../pages/admin/PaymentMethodForm'
 import {
   listOrders,
   listOrdersByPhone,
+  listOrdersFiltered,
+  getOrderById,
   getOrderItems,
   countNewOrders,
   countTodayOrders,
@@ -26,6 +30,14 @@ import {
   countNewCustomersToday,
   countNewCustomersYesterday,
   getRevenueSeries,
+  getOrdersSummaryAllTime,
+  getOrdersSummaryToday,
+  getOrdersSummaryYesterday,
+  getOrdersSummaryThisMonth,
+  getOrdersSummaryLastMonth,
+  getRevenueOverview,
+  ordersToCsv,
+  createManualOrder,
   updateOrderStatus,
   ORDER_STATUSES,
   type OrderStatus
@@ -40,6 +52,7 @@ import {
 } from '../lib/db-customers'
 import {
   listAllProducts,
+  listActiveProducts,
   listCategories,
   getProductById,
   createProduct,
@@ -63,6 +76,7 @@ import { getSettings, setSetting } from '../lib/db-settings'
 import { sendOrderNotificationEmail, sendTelegramTestMessage } from '../lib/notify'
 import {
   listAllPaymentMethods,
+  listActivePaymentMethods,
   getPaymentMethodById,
   countActivePaymentMethods,
   createPaymentMethod,
@@ -128,24 +142,172 @@ adminRoutes.get('/', async (c) => {
 })
 
 // ==================== Orders (admin + staff) ====================
+
+/** Đọc & chuẩn hóa các query param lọc/phân trang dùng chung cho trang danh sách + xuất Excel */
+function parseOrderFilters(c: any) {
+  return {
+    status: String(c.req.query('status') || '').trim(),
+    paymentMethod: String(c.req.query('payment_method') || '').trim(),
+    customerQuery: String(c.req.query('q') || '').trim(),
+    fromDate: String(c.req.query('from') || '').trim(),
+    toDate: String(c.req.query('to') || '').trim(),
+    page: Number(c.req.query('page') || 1) || 1,
+    pageSize: Number(c.req.query('page_size') || 10) || 10
+  }
+}
+
 adminRoutes.get('/don-hang', async (c) => {
   const db = c.env.DB
   const user = c.get('user')!
-  const [orders, allMethods] = await Promise.all([listOrders(db, 100), listAllPaymentMethods(db)])
+  const filters = parseOrderFilters(c)
 
-  const itemsByOrderId: Record<number, any[]> = {}
-  await Promise.all(
-    orders.map(async (o) => {
-      itemsByOrderId[o.id] = await getOrderItems(db, o.id)
-    })
-  )
+  const [listResult, allMethods, summaryAllTime, summaryToday, summaryYesterday, summaryThisMonth, summaryLastMonth, revenue] =
+    await Promise.all([
+      listOrdersFiltered(db, filters),
+      listAllPaymentMethods(db),
+      getOrdersSummaryAllTime(db),
+      getOrdersSummaryToday(db),
+      getOrdersSummaryYesterday(db),
+      getOrdersSummaryThisMonth(db),
+      getOrdersSummaryLastMonth(db),
+      getRevenueOverview(db)
+    ])
 
   // Nhãn phương thức thanh toán lấy trực tiếp từ D1 (kể cả phương thức đã bị ẩn), giúp đơn hàng
   // cũ vẫn hiển thị đúng tên dù Admin đã tắt hiển thị phương thức đó trên trang đặt hàng.
   const paymentLabels: Record<string, string> = {}
   allMethods.forEach((m) => { paymentLabels[m.code] = m.name })
+  const paymentMethodOptions = allMethods.map((m) => ({ code: m.code, name: m.name }))
 
-  return c.html(<OrdersPage user={user} orders={orders} itemsByOrderId={itemsByOrderId} paymentLabels={paymentLabels} />)
+  return c.html(
+    <OrdersPage
+      user={user}
+      orders={listResult.orders}
+      total={listResult.total}
+      page={listResult.page}
+      pageSize={listResult.pageSize}
+      totalPages={listResult.totalPages}
+      paymentLabels={paymentLabels}
+      paymentMethodOptions={paymentMethodOptions}
+      summaryAllTime={summaryAllTime}
+      summaryToday={summaryToday}
+      summaryYesterday={summaryYesterday}
+      summaryThisMonth={summaryThisMonth}
+      summaryLastMonth={summaryLastMonth}
+      revenue={revenue}
+      filters={{
+        status: filters.status,
+        paymentMethod: filters.paymentMethod,
+        customerQuery: filters.customerQuery,
+        fromDate: filters.fromDate,
+        toDate: filters.toDate
+      }}
+    />
+  )
+})
+
+adminRoutes.get('/don-hang/xuat-file', async (c) => {
+  const db = c.env.DB
+  const filters = parseOrderFilters(c)
+  const [listResult, allMethods] = await Promise.all([
+    listOrdersFiltered(db, { ...filters, page: 1, pageSize: 100000 }),
+    listAllPaymentMethods(db)
+  ])
+  const paymentLabels: Record<string, string> = {}
+  allMethods.forEach((m) => { paymentLabels[m.code] = m.name })
+
+  const csv = ordersToCsv(listResult.orders, paymentLabels)
+  const dateStr = new Date().toISOString().slice(0, 10)
+  return new Response(csv, {
+    headers: {
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': `attachment; filename="don-hang-hlafreshfarm-${dateStr}.csv"`
+    }
+  })
+})
+
+adminRoutes.get('/don-hang/tao-moi', async (c) => {
+  const db = c.env.DB
+  const user = c.get('user')!
+  const [products, paymentMethods] = await Promise.all([listActiveProducts(db), listActivePaymentMethods(db)])
+  return c.html(<OrderFormPage user={user} products={products} paymentMethods={paymentMethods} />)
+})
+
+adminRoutes.post('/don-hang/tao-moi', async (c) => {
+  const db = c.env.DB
+  const user = c.get('user')!
+  const body = await c.req.parseBody()
+
+  try {
+    const customerName = String(body.customer_name || '').trim()
+    const phone = String(body.phone || '').trim()
+    const address = String(body.address || '').trim()
+    const paymentMethod = String(body.payment_method || '').trim()
+    const status = String(body.status || 'moi').trim()
+
+    if (!customerName || !phone || !address || !paymentMethod) {
+      throw new Error('Vui lòng nhập đầy đủ thông tin khách hàng và phương thức thanh toán.')
+    }
+    if (!ORDER_STATUSES.includes(status as OrderStatus)) {
+      throw new Error('Trạng thái không hợp lệ.')
+    }
+
+    const products = await listActiveProducts(db)
+    const productBySku = new Map(products.map((p) => [p.sku, p]))
+
+    const items: Array<{ sku: string; product_name: string; price: number; quantity: number }> = []
+    for (const key of Object.keys(body)) {
+      const m = key.match(/^item_sku_(\d+)$/)
+      if (!m) continue
+      const idx = m[1]
+      const sku = String(body[`item_sku_${idx}`] || '').trim()
+      const qty = Number(body[`item_qty_${idx}`] || 0)
+      const product = productBySku.get(sku)
+      if (!product || qty <= 0) continue
+      items.push({ sku: product.sku, product_name: product.name, price: product.price_sale, quantity: qty })
+    }
+
+    if (items.length === 0) {
+      throw new Error('Vui lòng thêm ít nhất 1 sản phẩm hợp lệ vào đơn hàng.')
+    }
+
+    const created = await createManualOrder(db, {
+      customer_name: customerName,
+      phone,
+      email: String(body.email || '').trim() || null,
+      address,
+      note: String(body.note || '').trim() || null,
+      payment_method: paymentMethod,
+      status: status as OrderStatus,
+      items
+    })
+
+    return c.redirect(`/admin/don-hang/${created.id}`)
+  } catch (err: any) {
+    const [products, paymentMethods] = await Promise.all([listActiveProducts(db), listActivePaymentMethods(db)])
+    return c.html(
+      <OrderFormPage
+        user={user}
+        products={products}
+        paymentMethods={paymentMethods}
+        error={err?.message || 'Có lỗi xảy ra khi tạo đơn hàng.'}
+      />
+    )
+  }
+})
+
+adminRoutes.get('/don-hang/:id', async (c) => {
+  const db = c.env.DB
+  const user = c.get('user')!
+  const id = Number(c.req.param('id'))
+  const [order, allMethods] = await Promise.all([getOrderById(db, id), listAllPaymentMethods(db)])
+  if (!order) return c.text('Không tìm thấy đơn hàng', 404)
+
+  const items = await getOrderItems(db, id)
+  const paymentLabels: Record<string, string> = {}
+  allMethods.forEach((m) => { paymentLabels[m.code] = m.name })
+
+  return c.html(<OrderDetailPage user={user} order={order} items={items} paymentLabels={paymentLabels} />)
 })
 
 adminRoutes.post('/don-hang/:id/trang-thai', async (c) => {
@@ -159,7 +321,7 @@ adminRoutes.post('/don-hang/:id/trang-thai', async (c) => {
   }
 
   await updateOrderStatus(db, id, status as OrderStatus)
-  return c.redirect('/admin/don-hang')
+  return c.redirect(`/admin/don-hang/${id}`)
 })
 
 // ==================== Khách hàng (admin + staff) ====================
