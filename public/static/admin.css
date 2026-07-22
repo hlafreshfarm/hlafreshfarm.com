@@ -633,6 +633,69 @@ body { margin: 0; font-family: 'Inter', system-ui, -apple-system, sans-serif; ba
 .reports-summary-label em { font-style: normal; color: #9ca3af; }
 .reports-summary-value { font-size: 1.25rem; font-weight: 800; color: var(--text-main); }
 
+/* ==================== Khuyến mãi: KPI icon màu riêng, badge loại, bảng, panel chi tiết ==================== */
+.admin-kpi-icon.icon-pink { background: #fce7f3; color: #be185d; }
+.admin-kpi-icon.icon-gray { background: #f3f4f6; color: #4b5563; }
+
+.promo-kpi-grid { grid-template-columns: repeat(5, 1fr); }
+
+.promo-name-cell { display: flex; align-items: center; gap: 0.75rem; }
+.promo-name-icon {
+  width: 2.3rem; height: 2.3rem; border-radius: 0.6rem; display: inline-flex; align-items: center; justify-content: center;
+  font-size: 0.9rem; flex-shrink: 0;
+}
+.promo-name-main { font-weight: 700; font-size: 0.86rem; color: var(--text-main); }
+.promo-name-code { font-size: 0.74rem; color: #9ca3af; }
+
+.promo-badge { display: inline-block; padding: 0.22rem 0.6rem; border-radius: 0.4rem; font-size: 0.72rem; font-weight: 700; white-space: nowrap; }
+.promo-badge.promo-type-freeship, .promo-name-icon.promo-type-freeship { background: #dcfce7; color: #15803d; }
+.promo-badge.promo-type-percent, .promo-name-icon.promo-type-percent { background: #fce7f3; color: #be185d; }
+.promo-badge.promo-type-amount, .promo-name-icon.promo-type-amount { background: #dbeafe; color: #1d4ed8; }
+.promo-badge.promo-type-combo, .promo-name-icon.promo-type-combo { background: #ede9fe; color: #6d28d9; }
+.promo-badge.promo-type-points, .promo-name-icon.promo-type-points { background: #fef3c7; color: #b45309; }
+
+.status-pill.promo-status-dang_dien_ra { background: #dcfce7; color: #15803d; }
+.status-pill.promo-status-sap_dien_ra { background: #fef3c7; color: #b45309; }
+.status-pill.promo-status-da_ket_thuc { background: #f3f4f6; color: #6b7280; }
+
+.promo-row-trend { font-size: 0.72rem; font-weight: 700; display: inline-flex; align-items: center; gap: 0.25rem; margin-top: 0.15rem; }
+.promo-row-trend.up { color: var(--brand-green-dark); }
+.promo-row-trend.down { color: var(--danger-red); }
+.promo-row-trend.flat { color: var(--text-muted); }
+
+.promo-detail-card { text-align: left; }
+.promo-detail-banner {
+  width: 100%; height: 8rem; border-radius: 0.7rem; background: var(--bg-app); margin-bottom: 0.75rem;
+  display: flex; align-items: center; justify-content: center; overflow: hidden; color: #c4d4c1; font-size: 2rem;
+}
+.promo-detail-banner img { width: 100%; height: 100%; object-fit: cover; }
+.promo-detail-title { font-weight: 800; font-size: 1rem; color: var(--text-main); margin: 0.6rem 0 0.2rem; }
+.promo-detail-hint { font-size: 0.76rem; color: var(--text-muted); margin: 0 0 0.9rem; line-height: 1.5; }
+.promo-detail-row {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem;
+  padding: 0.5rem 0; border-bottom: 1px dashed var(--border-soft); font-size: 0.8rem;
+}
+.promo-detail-row:last-of-type { border-bottom: none; }
+.promo-detail-row span:first-child { color: var(--text-muted); white-space: nowrap; }
+.promo-detail-row strong { text-align: right; color: var(--text-main); }
+.promo-detail-code-row { align-items: center; }
+.promo-code-chip {
+  font-family: monospace; font-weight: 800; letter-spacing: 0.03em; background: var(--brand-green-light);
+  color: var(--brand-green-dark); padding: 0.25rem 0.6rem; border-radius: 0.4rem; font-size: 0.8rem;
+}
+.promo-detail-stats {
+  display: flex; flex-direction: column; gap: 0.45rem; margin-top: 0.9rem; padding-top: 0.9rem;
+  border-top: 1px dashed var(--border-soft); font-size: 0.82rem;
+}
+.promo-detail-stats div { display: flex; align-items: center; justify-content: space-between; }
+.promo-detail-stats span { color: var(--text-muted); }
+.promo-detail-stats strong { color: var(--text-main); font-weight: 800; }
+
+.promo-quickstat-row { display: flex; align-items: center; justify-content: space-between; padding: 0.55rem 0; border-bottom: 1px dashed var(--border-soft); font-size: 0.83rem; }
+.promo-quickstat-row:last-of-type { border-bottom: none; }
+.promo-quickstat-row span { color: var(--text-muted); }
+.promo-quickstat-row strong { color: var(--text-main); font-weight: 800; }
+
 @media (max-width: 1100px) {
   .admin-kpi-grid { grid-template-columns: repeat(2, 1fr); }
   .admin-dash-row { grid-template-columns: 1fr; }
@@ -640,6 +703,7 @@ body { margin: 0; font-family: 'Inter', system-ui, -apple-system, sans-serif; ba
   .orders-kpi-grid { grid-template-columns: repeat(3, 1fr); }
   .products-kpi-grid { grid-template-columns: repeat(3, 1fr); }
   .customers-kpi-grid { grid-template-columns: repeat(3, 1fr); }
+  .promo-kpi-grid { grid-template-columns: repeat(3, 1fr); }
   .orders-main-grid { grid-template-columns: 1fr; }
   .order-detail-grid { grid-template-columns: 1fr; }
   .customer-detail-grid { grid-template-columns: 1fr; }
@@ -674,6 +738,7 @@ body { margin: 0; font-family: 'Inter', system-ui, -apple-system, sans-serif; ba
   .orders-kpi-grid { grid-template-columns: repeat(2, 1fr); }
   .products-kpi-grid { grid-template-columns: repeat(2, 1fr); }
   .customers-kpi-grid { grid-template-columns: repeat(2, 1fr); }
+  .promo-kpi-grid { grid-template-columns: repeat(2, 1fr); }
   .orders-toolbar { flex-direction: column; align-items: stretch; }
   .orders-toolbar-actions { justify-content: stretch; }
   .orders-toolbar-actions .admin-btn { flex: 1; justify-content: center; }

@@ -11,6 +11,42 @@ Tất cả các thay đổi đáng chú ý của dự án **HLA FreshFarm** đư
 ### Dự kiến
 - Trang đổi mật khẩu tự phục vụ cho admin/staff (đổi mật khẩu của chính mình mà không cần đi qua danh sách "Nhân viên")
 - Deploy chính thức lên Cloudflare Pages production
+- Tích hợp mã khuyến mãi vào luồng đặt hàng công khai (`/api/order`, modal giỏ hàng, modal đặt hàng nhanh) — hạ tầng data-access (`validatePromotionForCheckout()`, `buildIncrementUsedCountStatement()`) đã sẵn sàng ở v2.6.0, chưa nối vào checkout
+
+---
+
+## [2.6.0] — 2026-07-22
+
+### Thêm mới (Added) — xây mới module "Khuyến mãi" trong Admin Dashboard theo ảnh giao diện tham chiếu
+
+- **Trang danh sách (`/admin/khuyen-mai`, chỉ admin) xây mới hoàn toàn** theo bố cục/phong cách ảnh mockup người dùng cung cấp (5 thẻ KPI, tab bar 4 tab, toolbar "Tạo khuyến mãi"/"Xuất Excel", bảng 9 cột, phân trang, sidebar phải "Chi tiết khuyến mãi" + "Thống kê nhanh") — tái dùng trực tiếp các pattern đã xây cho Đơn hàng/Danh mục/Khách hàng (`admin-kpi-grid`, `order-tabs`/`order-tab`, `admin-filter-bar`, `admin-table`, `order-actions`/`order-action-btn`, `orders-pagination`/`page-btn`, `admin-side-card`)
+- **Migration mới `0011_promotions.sql`**: bảng `promotions` (code, name, type, value, min_order_amount, max_discount_amount, applies_to_category_id FK, start_date/end_date, usage_limit/used_count, is_active, image) + thêm 2 cột `promotion_code`, `discount_amount` vào `orders` (chuẩn bị sẵn cho tích hợp checkout, chưa dùng ở phiên bản này)
+- **Data-access layer mới `src/lib/db-promotions.ts`** (~17.7KB): 5 loại khuyến mãi thật (`freeship`/`percent`/`amount`/`combo`/`points`), `computePromotionStatus()` (trạng thái tính từ ngày bắt đầu/kết thúc + cờ `is_active`, không lưu cột trạng thái riêng để tránh lệch dữ liệu theo thời gian), `getPromotionsSummary()`, `listPromotionsFiltered()` (lọc theo trạng thái/tìm kiếm + phân trang thật), `getPromotionWithStatsById()`/`getFeaturedPromotion()` (doanh thu/số lượt dùng/số khách thật từ `orders.promotion_code`), CRUD đầy đủ, `slugifyPromoCode()` (mã tự sinh từ tên, VIẾT HOA không dấu, khác `slugifyCode()` của Phương thức thanh toán vốn dùng chữ thường — theo quy ước mã khuyến mãi thường viết hoa), `promotionsToCsv()` (UTF-8 BOM), và **2 hàm chuẩn bị cho tích hợp checkout** (`validatePromotionForCheckout()`, `buildIncrementUsedCountStatement()`) — **chưa được gọi ở đâu trong luồng đặt hàng công khai**, xem mục "Chưa hoàn thiện"
+- **Trang tạo/sửa (`PromotionForm.tsx`)**: form đầy đủ (tên, mã, loại, giá trị, giảm tối đa, đơn tối thiểu, áp dụng theo danh mục thật/tất cả sản phẩm, ngày bắt đầu/kết thúc, giới hạn lượt dùng, ảnh, mô tả, bật/tắt) — JS inline tự đổi nhãn "Giá trị giảm (%)"/"(VNĐ)" theo loại, tự ẩn hẳn trường "Giá trị" khi chọn Freeship/Tích điểm (vì 2 loại này không có % hay số tiền cố định), mã tự viết hoa khi đang tạo và **khoá cứng không sửa được khi đã tạo** (cùng quy ước với mã Phương thức thanh toán — vì `orders.promotion_code` sẽ tham chiếu theo mã này)
+- **Thích ứng vì HLA FreshFarm chưa có hạ tầng phí vận chuyển/điểm tích lũy thật nào** (khác ảnh tham chiếu có sẵn khuyến mãi kiểu Freeship/Tích điểm với số tiền/điểm cụ thể): quyết định **không bịa ra hệ thống phí ship hoặc sổ điểm giả** — 2 loại này vẫn tạo/hiển thị/lọc đầy đủ trên UI đúng như ảnh mẫu, nhưng số tiền giảm giá thật luôn tính ra **0đ** một cách minh bạch (không giả vờ có giảm giá không có cơ sở dữ liệu thật phía sau) cho tới khi hệ thống phí ship/điểm tích lũy thật được xây
+- **Bảo vệ xoá theo lượt sử dụng thật**: chặn xoá (hiện lỗi ngay trên trang, không redirect) nếu `used_count > 0` — vì lúc đó đã có đơn hàng thật tham chiếu tới mã này, xoá sẽ làm sai lệch dữ liệu đơn hàng cũ (cùng nguyên tắc với bảo vệ xoá của module Phương thức thanh toán/Danh mục); gợi ý dùng "Sửa" → tắt "Kích hoạt" thay cho xoá
+- **CSS mới trong `admin.css`**: `.promo-kpi-grid`, `.promo-name-cell`/`-icon`/`-main`/`-code`, `.promo-badge` (5 màu theo loại: xanh Freeship/hồng %/xanh dương tiền mặt/tím Combo/vàng Tích điểm), `.status-pill.promo-status-*` (3 trạng thái), `.promo-row-trend`, `.promo-detail-card`/`-banner`/`-title`/`-hint`/`-row`/`-code-row`/`-code-chip`/`-stats`, `.promo-quickstat-row`, 2 class icon KPI mới `.icon-pink`/`.icon-gray` — kèm responsive Tablet (≤1100px: KPI 3 cột) và Mobile (≤768px: KPI 2 cột)
+- Mục menu **"Khuyến mãi"** được thêm vào sidebar Admin (`AdminLayout.tsx`, icon `fa-tags`, đặt giữa "Báo cáo" và "Thanh toán", chỉ hiện với vai trò admin)
+
+### Đã kiểm tra (Verified)
+
+- `npm run build` — thành công, `dist/_worker.js` 412.87 kB (gzip 93.74 kB)
+- **Đã phát hiện và sửa 1 lỗi trong lúc kiểm tra**: `D1_ERROR: ambiguous column name: is_active` — do biểu thức SQL tính trạng thái (`STATUS_CASE_SQL`, dùng chung cột `is_active`/`start_date`/`end_date` không gắn alias bảng) được nhúng vào câu query có `LEFT JOIN categories` (bảng `categories` cũng có cột `is_active` trùng tên) → sửa bằng cách tách thành 2 hằng số: `STATUS_CASE_SQL` (không alias, dùng cho câu query không JOIN) và `STATUS_CASE_SQL_P` (gắn alias `p.` rõ ràng, dùng cho câu query có JOIN) — build lại, test lại xác nhận hết lỗi
+- Migration `0011_promotions.sql` áp dụng D1 local thành công (xác nhận qua `PRAGMA table_info(orders)` và `sqlite_master`) — quá trình áp dụng cần 1 lần `ResetSandbox` để khôi phục sandbox bị treo do quá tải tài nguyên (đã xác nhận toàn bộ file không mất sau khi reset)
+- Curl (đăng nhập admin): `GET /admin/khuyen-mai` — HTTP 200, đúng 5 KPI/tab bar/toolbar/bảng/sidebar
+- Tạo 5 khuyến mãi thử qua `POST /admin/khuyen-mai/them` bao phủ đủ **cả 5 loại** (freeship/percent ×2/amount/combo/points) và **cả 3 trạng thái** (đang diễn ra/sắp diễn ra/đã kết thúc) — tất cả 302 (thành công), xác nhận qua `wrangler d1 execute` mã tự sinh đúng quy ước VIẾT HOA (ví dụ "Giảm 15% Nhang Thơm" → `GIAM15NHANGTHOM`)
+- `GET /admin/khuyen-mai?status=dang_dien_ra|sap_dien_ra|da_ket_thuc` — cả 3 tab lọc đúng, đúng phân loại tính từ ngày bắt đầu/kết thúc
+- **Khuyến mãi áp dụng theo danh mục thật** (`applies_to_category_id=1`, Nhang Thơm) — hiển thị đúng "Nhang Thơm" ở cột "Áp dụng" trong bảng và ở panel "Chi tiết khuyến mãi" (thay vì "Tất cả sản phẩm"); `GET /admin/khuyen-mai/:id/sua` — đúng danh mục được chọn sẵn (`selected`) trong dropdown
+- `GET /admin/khuyen-mai/:id/sua` (loại percent) — form hiện đúng dữ liệu, trường mã bị khoá (disabled) kèm hidden input giữ giá trị
+- **Bảo vệ xoá**: `POST /admin/khuyen-mai/:id/xoa` với `used_count=0` → xoá thành công (302, xác nhận qua D1 record đã mất); với `used_count=3` (giả lập) → HTTP 200 kèm thông báo lỗi rõ ràng ngay trên trang, record vẫn còn trong D1 (không bị xoá)
+- `GET /admin/khuyen-mai/xuat-file` — trả CSV đúng UTF-8 BOM (`file` xác nhận "CSV Unicode text, UTF-8 (with BOM)"), tiêu đề không dấu đúng quy ước, đúng nhãn trạng thái tiếng Việt
+- Panel "Chi tiết khuyến mãi" (banner, badge loại, nút "Sao chép mã" dùng `navigator.clipboard`, thống kê doanh thu/lượt dùng/khách hàng) và "Thống kê nhanh" — đều hiển thị đúng trong HTML trả về
+- `pm2 logs --nostream` — không có lỗi mới phát sinh sau khi sửa lỗi ambiguous column
+
+### Chưa hoàn thiện (ghi rõ để làm tiếp)
+
+- ⚠️ **Chưa tích hợp mã khuyến mãi vào luồng đặt hàng công khai** — `src/routes/order.ts`, `OrderModals.tsx`, `ProductDetailParts.tsx` (`QuickOrderFormModal`), `public/static/app.js` đều **chưa được sửa**; `validatePromotionForCheckout()` và `buildIncrementUsedCountStatement()` đã viết sẵn trong `db-promotions.ts` nhưng **chưa được gọi ở đâu** — nên `used_count` và "Doanh thu từ KM" trên trang Khuyến mãi hiện tại luôn là 0 (đúng vì chưa có đơn hàng thật nào dùng mã)
+- ⚠️ `orders.OrderRow` (`src/lib/db-orders.ts`) chưa được thêm 2 trường `promotion_code`/`discount_amount` — cần bổ sung khi tích hợp checkout
 
 ---
 

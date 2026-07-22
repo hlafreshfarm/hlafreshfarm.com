@@ -20,6 +20,8 @@ import { InventoryPage } from '../pages/admin/Inventory'
 import { InventoryFormPage } from '../pages/admin/InventoryForm'
 import { InventoryTransactionsPage } from '../pages/admin/InventoryTransactions'
 import { ReportsPage } from '../pages/admin/Reports'
+import { PromotionsPage } from '../pages/admin/Promotions'
+import { PromotionFormPage } from '../pages/admin/PromotionForm'
 import {
   listOrders,
   listOrdersByPhone,
@@ -138,6 +140,20 @@ import {
   estimateProfit,
   reportToCsv
 } from '../lib/db-reports'
+import {
+  getPromotionsSummary,
+  listPromotionsFiltered,
+  getPromotionWithStatsById,
+  getFeaturedPromotion,
+  getPromotionById,
+  createPromotion,
+  updatePromotion,
+  deletePromotion,
+  promotionsToCsv,
+  slugifyPromoCode,
+  PROMOTION_TYPES,
+  type PromotionInput
+} from '../lib/db-promotions'
 
 export const adminRoutes = new Hono<{ Bindings: Bindings; Variables: Variables }>()
 
@@ -1015,6 +1031,180 @@ adminRoutes.post('/phuong-thuc-thanh-toan/:id/xoa', requireAdmin, async (c) => {
 
   await deletePaymentMethod(db, id)
   return c.redirect('/admin/phuong-thuc-thanh-toan')
+})
+
+// ==================== Khuyến mãi (admin only) ====================
+
+/** Parse form Thêm/Sửa khuyến mãi thành PromotionInput, kiểm tra các ràng buộc bắt buộc */
+function parsePromotionForm(body: Record<string, any>): PromotionInput {
+  const name = String(body.name || '').trim()
+  if (!name) throw new Error('Vui lòng nhập tên khuyến mãi.')
+
+  const type = String(body.type || '').trim()
+  if (!(PROMOTION_TYPES as readonly string[]).includes(type)) throw new Error('Loại khuyến mãi không hợp lệ.')
+
+  const start_date = String(body.start_date || '').trim()
+  const end_date = String(body.end_date || '').trim()
+  if (!start_date || !end_date) throw new Error('Vui lòng nhập đầy đủ ngày bắt đầu và ngày kết thúc.')
+  if (end_date < start_date) throw new Error('Ngày kết thúc phải sau ngày bắt đầu.')
+
+  const value = Number(body.value || 0)
+  const min_order_amount = Number(body.min_order_amount || 0)
+  const max_discount_amount = body.max_discount_amount ? Number(body.max_discount_amount) : null
+  const usage_limit = body.usage_limit ? Number(body.usage_limit) : null
+  const applies_to_category_id = body.applies_to_category_id ? Number(body.applies_to_category_id) : null
+
+  return {
+    code: String(body.code || '').trim(),
+    name,
+    description: String(body.description || '').trim() || undefined,
+    type,
+    value: type === 'freeship' || type === 'points' ? 0 : value,
+    min_order_amount,
+    max_discount_amount,
+    applies_to_category_id,
+    start_date,
+    end_date,
+    usage_limit,
+    is_active: body.is_active === 'on' || body.is_active === 'true',
+    image: String(body.image || '').trim() || undefined
+  }
+}
+
+adminRoutes.get('/khuyen-mai', requireAdmin, async (c) => {
+  const db = c.env.DB
+  const user = c.get('user')!
+  const status = String(c.req.query('status') || '')
+  const query = String(c.req.query('q') || '')
+  const page = Number(c.req.query('page') || 1)
+  const pageSize = Number(c.req.query('page_size') || 10)
+
+  const [summary, listResult, featured] = await Promise.all([
+    getPromotionsSummary(db),
+    listPromotionsFiltered(db, { status, query, page, pageSize }),
+    getFeaturedPromotion(db)
+  ])
+
+  return c.html(
+    <PromotionsPage
+      user={user}
+      promotions={listResult.promotions}
+      total={listResult.total}
+      page={listResult.page}
+      pageSize={listResult.pageSize}
+      totalPages={listResult.totalPages}
+      summary={summary}
+      featured={featured}
+      filters={{ status, query }}
+    />
+  )
+})
+
+adminRoutes.get('/khuyen-mai/xuat-file', requireAdmin, async (c) => {
+  const db = c.env.DB
+  const status = String(c.req.query('status') || '')
+  const query = String(c.req.query('q') || '')
+  const listResult = await listPromotionsFiltered(db, { status, query, page: 1, pageSize: 100000 })
+
+  const csv = promotionsToCsv(listResult.promotions)
+  const dateStr = new Date().toISOString().slice(0, 10)
+  return new Response(csv, {
+    headers: {
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': `attachment; filename="khuyen-mai-hlafreshfarm-${dateStr}.csv"`
+    }
+  })
+})
+
+adminRoutes.get('/khuyen-mai/them', requireAdmin, async (c) => {
+  const db = c.env.DB
+  const user = c.get('user')!
+  const categories = await listCategories(db)
+  return c.html(<PromotionFormPage user={user} categories={categories} />)
+})
+
+adminRoutes.post('/khuyen-mai/them', requireAdmin, async (c) => {
+  const db = c.env.DB
+  const user = c.get('user')!
+  const body = await c.req.parseBody()
+
+  try {
+    const input = parsePromotionForm(body)
+    if (!input.code) input.code = slugifyPromoCode(input.name)
+    if (!input.code) throw new Error('Vui lòng nhập mã khuyến mãi.')
+    await createPromotion(db, input)
+    return c.redirect('/admin/khuyen-mai')
+  } catch (err: any) {
+    const categories = await listCategories(db)
+    return c.html(
+      <PromotionFormPage user={user} categories={categories} error={err?.message || 'Có lỗi xảy ra khi tạo khuyến mãi. Mã khuyến mãi có thể đã tồn tại.'} />
+    )
+  }
+})
+
+adminRoutes.get('/khuyen-mai/:id/sua', requireAdmin, async (c) => {
+  const db = c.env.DB
+  const user = c.get('user')!
+  const id = Number(c.req.param('id'))
+  const [promotion, categories] = await Promise.all([getPromotionById(db, id), listCategories(db)])
+  if (!promotion) return c.text('Không tìm thấy khuyến mãi', 404)
+  return c.html(<PromotionFormPage user={user} categories={categories} promotion={promotion} />)
+})
+
+adminRoutes.post('/khuyen-mai/:id/sua', requireAdmin, async (c) => {
+  const db = c.env.DB
+  const user = c.get('user')!
+  const id = Number(c.req.param('id'))
+  const body = await c.req.parseBody()
+
+  try {
+    const input = parsePromotionForm(body)
+    await updatePromotion(db, id, input)
+    return c.redirect('/admin/khuyen-mai')
+  } catch (err: any) {
+    const [promotion, categories] = await Promise.all([getPromotionById(db, id), listCategories(db)])
+    return c.html(
+      <PromotionFormPage
+        user={user}
+        categories={categories}
+        promotion={promotion}
+        error={err?.message || 'Có lỗi xảy ra khi lưu khuyến mãi.'}
+      />
+    )
+  }
+})
+
+adminRoutes.post('/khuyen-mai/:id/xoa', requireAdmin, async (c) => {
+  const db = c.env.DB
+  const id = Number(c.req.param('id'))
+  const promotion = await getPromotionById(db, id)
+  if (!promotion) return c.text('Không tìm thấy khuyến mãi', 404)
+
+  if (promotion.used_count > 0) {
+    const user = c.get('user')!
+    const [summary, listResult, featured] = await Promise.all([
+      getPromotionsSummary(db),
+      listPromotionsFiltered(db, { page: 1, pageSize: 10 }),
+      getFeaturedPromotion(db)
+    ])
+    return c.html(
+      <PromotionsPage
+        user={user}
+        promotions={listResult.promotions}
+        total={listResult.total}
+        page={listResult.page}
+        pageSize={listResult.pageSize}
+        totalPages={listResult.totalPages}
+        summary={summary}
+        featured={featured}
+        filters={{ status: '', query: '' }}
+        error="Không thể xóa khuyến mãi đã có lượt sử dụng thật. Vui lòng bấm Sửa và tắt Kích hoạt thay vì xóa."
+      />
+    )
+  }
+
+  await deletePromotion(db, id)
+  return c.redirect('/admin/khuyen-mai')
 })
 
 // ==================== Nhân viên (admin only) ====================
