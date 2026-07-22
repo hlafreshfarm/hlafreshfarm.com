@@ -15,6 +15,7 @@ const NAV_ITEMS = [
   { href: '/admin/don-hang', icon: 'fa-receipt', label: 'Đơn hàng', roles: ['admin', 'staff'] },
   { href: '/admin/san-pham', icon: 'fa-box-open', label: 'Sản phẩm', roles: ['admin'] },
   { href: '/admin/danh-muc', icon: 'fa-sitemap', label: 'Danh mục', roles: ['admin'] },
+  { href: '/admin/kho-hang', icon: 'fa-warehouse', label: 'Kho hàng', roles: ['admin'] },
   { href: '/admin/khach-hang', icon: 'fa-users', label: 'Khách hàng', roles: ['admin', 'staff'] },
   { href: '/admin/phuong-thuc-thanh-toan', icon: 'fa-credit-card', label: 'Thanh toán', roles: ['admin'] },
   { href: '/admin/nhan-vien', icon: 'fa-user-tie', label: 'Nhân viên', roles: ['admin'] },

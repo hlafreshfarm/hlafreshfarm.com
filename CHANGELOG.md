@@ -14,6 +14,51 @@ Tất cả các thay đổi đáng chú ý của dự án **HLA FreshFarm** đư
 
 ---
 
+## [2.5.7] — 2026-07-22
+
+### Thay đổi (Changed) — xây dựng mới module "Kho hàng" trong Admin Dashboard theo ảnh giao diện tham chiếu
+- **Trang tồn kho (`/admin/kho-hang`) xây mới hoàn toàn** theo bố cục/phong cách ảnh mockup người dùng cung cấp (header "Kho hàng" + tìm kiếm/chuông/avatar, tab bar, 5 thẻ KPI, thanh lọc + bảng, chân phân trang, sidebar 3 thẻ), đồng nhất với thương hiệu HLA FreshFarm, tái dùng trực tiếp các pattern đã xây cho module Đơn hàng/Sản phẩm/Danh mục (`admin-page-header`, `admin-kpi-grid`/`products-kpi-grid`, `order-tabs`/`order-tab`, `admin-panel`, `admin-filter-bar`, `admin-table`/`orders-table`, `status-pill`, `orders-main-grid`/`orders-sidebar`, `admin-side-card`, `order-actions`/`order-action-btn`, `category-donut-wrap`/`category-legend*` cho Chart.js donut)
+- **Thích ứng bắt buộc vì HLA FreshFarm chỉ có 1 kho lưu trữ thật** (xưởng tại Xóm 02, Hà Thiệp, Quảng Ninh, Quảng Trị), khác hẳn ảnh tham chiếu mô tả chuỗi kho rau củ nhiều địa điểm (Kho chính/Kho mát/Kho phụ, 56 sản phẩm giả, 8.425kg, 256 triệu đồng):
+  - **Bỏ hẳn khái niệm "kho"** (không có cột "Kho" trong bảng, không có donut "theo kho") — quản lý tồn kho theo **sản phẩm**, đúng thực tế 1 địa điểm duy nhất
+  - **Donut "Tổng quan tồn kho" đổi từ "theo kho" (ảnh mẫu) sang "theo danh mục"** (3 danh mục thật: Nhang Thơm/Nụ Hương Thảo Mộc/Đặc Sản Quê) — tái dùng đúng widget Chart.js đã có ở `ProductsAdmin.tsx`, kèm danh sách chi tiết giá trị tồn theo từng danh mục + tổng cộng (thay cho "Chi tiết kho" trong ảnh mẫu)
+  - **Tab "Chuyển kho" (chuyển hàng giữa các kho) trong ảnh mẫu bị loại bỏ** vì không áp dụng được với 1 kho duy nhất — thay bằng tab **"Kiểm kho"** (đối chiếu số lượng thực tế đếm được so với hệ thống), phù hợp và cần thiết hơn với quy mô thực tế
+  - **Thẻ KPI thứ 5 "Kho hàng: 4" (số lượng kho) trong ảnh mẫu bị loại bỏ** (vô nghĩa với 1 địa điểm) — thay bằng **"Sản phẩm theo dõi"** (tổng số sản phẩm đang quản lý tồn kho)
+  - **Bảng rút từ 10 cột (ảnh mẫu) xuống 9 cột**: bỏ cột "Kho" (không có khái niệm kho) và cột "Giá vốn TB" (schema `products` hiện tại không có trường giá vốn/cost basis, chỉ có `price_original`/`price_sale` — quyết định không bịa dữ liệu giá vốn giả, dùng `price_sale` để tính giá trị tồn kho, nhất quán với cách `getProductsSummary()` đã tính từ trước)
+  - **Nút thao tác nhanh mỗi dòng sản phẩm**: 3 icon Nhập kho/Xuất kho/Kiểm kho, dẫn thẳng tới form tương ứng với sản phẩm đã chọn sẵn (`?product_id=`)
+- **Thêm mục menu "Kho hàng" vào `AdminLayout.tsx`** (`{ href: '/admin/kho-hang', icon: 'fa-warehouse', label: 'Kho hàng' }`, đặt giữa "Danh mục" và "Khách hàng") — đúng tiền lệ v2.5.6 (Danh mục): thêm mục này vì chính là module đang được xây dựng trong phiên bản này
+
+### Thêm mới (Added)
+- **Migration `migrations/0009_stock_transactions.sql`**: tạo bảng **`stock_transactions`** (sổ cái giao dịch kho) — `id`, `product_id` (FK `products`), `type` (`nhap`/`xuat`/`kiemke`), `quantity` (thay đổi có dấu), `stock_before`, `stock_after`, `note`, `created_by` (lưu tên tĩnh, không FK tới `admin_users`, để giữ toàn vẹn lịch sử nếu tài khoản nhân viên bị xoá sau này), `created_at` — kèm 2 index (`product_id`, `created_at`); có chú thích tiếng Việt giải thích rõ lý do không có cột "kho" và không seed dữ liệu mẫu (nguyên tắc không dùng dữ liệu giả); đã áp dụng thành công vào D1 local
+- **Data-access layer mới `src/lib/db-inventory.ts`** (~13.4KB): `StockTxnType`/`STOCK_TXN_LABELS`/`STOCK_TXN_ICONS`, `StockTransactionRow`, `InventoryItem`, `StockLevel`/`STOCK_LEVEL_LABELS`/`getStockLevel()` (mức tồn kho riêng cho module Kho hàng, chỉ dựa vào `stock_quantity` so với `stock_min`, khác `ProductStatus` của module Sản phẩm vốn còn phụ thuộc `is_active`), `listInventory()` (danh sách có lọc theo danh mục/mức tồn/tìm kiếm), `InventorySummary`/`getInventorySummary()` (5 chỉ số KPI tính trực tiếp từ D1), `InventoryByCategory`/`getInventoryByCategory()` (phân bổ giá trị tồn theo danh mục cho donut), `getLowStockItems()`, `listRecentTransactions()`, `listTransactionsFiltered()` (lọc theo loại giao dịch — dùng cho 3 tab lịch sử), `inventoryToCsv()`/`transactionsToCsv()` (xuất CSV có BOM UTF-8, theo đúng khuôn `productsToCsv()`)
+- **Hàm cốt lõi `createStockTransaction(db, input)`**: ghi nhận 1 giao dịch kho VÀ cập nhật `products.stock_quantity` **trong cùng 1 lệnh `db.batch()`** — đảm bảo bảng sản phẩm và sổ cái giao dịch không bao giờ lệch nhau. Quy ước: `nhap` cộng số lượng dương vào tồn kho; `xuat` trừ số lượng khỏi tồn kho; `kiemke` nhận **số lượng thực tế đếm được** (không phải chênh lệch) và tự tính `quantity = actual - stock_before` — khớp đúng quy trình kiểm kho thực tế (nhân viên đếm và nhập số đếm được, không phải tự tính delta)
+- **3 file trang mới**:
+  - `src/pages/admin/Inventory.tsx` (~16.8KB) — trang chính "Tồn kho" (tab đang chọn), đầy đủ page header, 5 KPI, 4 tab, bảng + sidebar donut-theo-danh-mục/sắp-hết/giao-dịch-gần-đây
+  - `src/pages/admin/InventoryForm.tsx` (~5.9KB) — form dùng chung cho 3 loại giao dịch Nhập kho/Xuất kho/Kiểm kho (tham số `type`), tự đổi nhãn/màu/gợi ý theo loại; JS nhỏ hiển thị tồn kho hiện tại của sản phẩm đang chọn ngay trong form
+  - `src/pages/admin/InventoryTransactions.tsx` (~5.7KB) — trang lịch sử giao dịch dùng chung cho 3 tab Nhập kho/Xuất kho/Kiểm kho, có tìm kiếm theo tên/SKU
+- **9 route mới trong `src/routes/admin.tsx`** dưới mục "Kho hàng (admin only)": `GET /admin/kho-hang` (danh sách tồn kho + lọc + KPI + sidebar), `GET /admin/kho-hang/xuat-file` (xuất CSV tồn kho), `GET /admin/kho-hang/{nhap-kho,xuat-kho,kiem-kho}` (lịch sử giao dịch theo loại), `GET`/`POST /admin/kho-hang/{nhap-kho,xuat-kho,kiem-kho}/them` (form tạo + xử lý ghi nhận giao dịch, dùng chung 1 cặp hàm `renderTransactionFormPage`/`handleCreateTransaction` cho cả 3 loại)
+- **CSS mới trong `admin.css`**: `.inventory-tabs`, `.qty-ok`, `.admin-filter-bar-form`, `.admin-panel-link-sm`, `.prod-thumb-sm`/`.prod-thumb-sm-placeholder`, `.inventory-detail-list/-row/-total`, `.inventory-low-stock-list/-row/-name`, `.inventory-txn-list/-row/-icon` (+ `.txn-nhap`/`.txn-xuat`/`.txn-kiemke`)/`-info/-title/-sub/-time` — kèm responsive cho Tablet (≤1100px, dùng chung khối `.orders-main-grid` đã có) và Mobile (≤768px: filter form xếp cột, danh sách sắp hết/giao dịch wrap dòng)
+
+### Thay đổi hành vi (Behavior change)
+- **Chặn xuất kho vượt tồn kho hiện có**: route `POST /admin/kho-hang/xuat-kho/them` kiểm tra `qty > product.stock_quantity` trước khi gọi `createStockTransaction()`, trả lại form kèm thông báo lỗi rõ ràng nếu vượt — tránh tồn kho âm ngoài ý muốn (hàm `createStockTransaction()` tự chặn thêm ở tầng dưới, không cho `stock_after < 0`)
+- **`stock_quantity` từ nay có lịch sử đầy đủ**: trước đây chỉ chỉnh được qua form sửa sản phẩm, không có sổ cái/audit trail; từ v2.5.7, mọi thay đổi tồn kho qua module "Kho hàng" đều được ghi lại trong `stock_transactions`. **Lưu ý phạm vi**: form sửa sản phẩm ở `/admin/san-pham` vẫn cho chỉnh trực tiếp `stock_quantity` như cũ (không tự động ghi sổ cái) — nằm ngoài phạm vi yêu cầu của phiên bản này (chỉ xây module "Kho hàng" theo ảnh tham chiếu)
+
+### Đã kiểm tra (Verified)
+- `npm run build` — thành công, `dist/_worker.js` 352.01 kB (gzip 81.27 kB)
+- Curl (đăng nhập admin): `GET /admin/kho-hang` — HTTP 200, đúng 6 sản phẩm thật, 5 KPI đúng số liệu D1 (24.190.000đ / 148 / 4 / 0 / 6), donut theo danh mục đúng tỷ lệ, sidebar "Sản phẩm sắp hết" hiển thị đúng 4 sản phẩm, "Giao dịch kho gần đây" hiển thị đúng trạng thái trống khi chưa có giao dịch
+- Curl: `GET /admin/kho-hang/{nhap-kho,xuat-kho,kiem-kho}` và `/them` — tất cả HTTP 200, form hiển thị đúng dropdown 6 sản phẩm + tồn kho hiện tại; `?product_id=1` chọn sẵn đúng sản phẩm
+- Curl: `POST /admin/kho-hang/nhap-kho/them` (nhập +10 sản phẩm #1) — redirect 302 kèm thông báo thành công; D1 xác nhận `stock_quantity` 18→28 và bản ghi `stock_transactions` đúng (`quantity=10, stock_before=18, stock_after=28`)
+- Curl: `POST /admin/kho-hang/xuat-kho/them` (xuất vượt tồn kho, qty=9999) — bị chặn đúng, trả về HTTP 200 kèm thông báo lỗi, KHÔNG redirect, KHÔNG ghi nhận giao dịch
+- Curl: `POST /admin/kho-hang/xuat-kho/them` (xuất hợp lệ -5) — redirect 302 thành công; D1 xác nhận tồn kho 28→23
+- Curl: `POST /admin/kho-hang/kiem-kho/them` (kiểm kho nhập số thực tế đếm được = 20, tồn hệ thống đang 23) — redirect 302 thành công; D1 xác nhận `quantity=-3` (tự tính đúng chênh lệch), `stock_before=23, stock_after=20`
+- Curl: `GET /admin/kho-hang/xuat-file` — trả CSV đúng UTF-8 BOM, 6 dòng sản phẩm, nhãn trạng thái/tiêu đề không dấu đúng quy ước
+- Đã sửa lỗi phát hiện trong lúc kiểm tra: `listInventory()`/`getLowStockItems()` ban đầu dùng nhầm `getProductStatus()` (nhãn "Đang ẩn"/"Đang bán" của module Sản phẩm) thay vì `getStockLevel()` (nhãn "Đủ hàng"/"Sắp hết"/"Hết hàng" đúng cho module Kho hàng) — đã sửa lại đúng, kiểm tra lại xác nhận nhãn hiển thị đúng
+- Regression: toàn bộ trang admin khác (`/admin`, `/admin/don-hang`, `/admin/san-pham`, `/admin/danh-muc`, `/admin/khach-hang`, `/admin/phuong-thuc-thanh-toan`, `/admin/nhan-vien`, `/admin/cai-dat`) và trang công khai (`/`, `/products`, `/about`, `/contact`) — vẫn đều HTTP 200, không có regression
+- Mục menu "Kho hàng" trên `AdminLayout.tsx` — hiển thị đúng icon `fa-warehouse`, có class `active` khi đang ở `/admin/kho-hang`
+- Dữ liệu D1 được khôi phục sạch về trạng thái gốc (0 giao dịch trong `stock_transactions`, `stock_quantity` sản phẩm #1 về lại 18) sau toàn bộ quá trình kiểm tra
+- `pm2 logs --nostream` — không có lỗi mới phát sinh (chỉ có warning Telegram Unauthorized đã biết từ trước, không liên quan module này)
+
+---
+
 ## [2.5.6] — 2026-07-21
 
 ### Thay đổi (Changed) — xây dựng mới module "Danh mục" trong Admin Dashboard theo ảnh giao diện tham chiếu

@@ -16,6 +16,9 @@ import { CustomersPage } from '../pages/admin/Customers'
 import { CustomerDetailPage } from '../pages/admin/CustomerDetail'
 import { PaymentMethodsPage } from '../pages/admin/PaymentMethods'
 import { PaymentMethodFormPage } from '../pages/admin/PaymentMethodForm'
+import { InventoryPage } from '../pages/admin/Inventory'
+import { InventoryFormPage } from '../pages/admin/InventoryForm'
+import { InventoryTransactionsPage } from '../pages/admin/InventoryTransactions'
 import {
   listOrders,
   listOrdersByPhone,
@@ -104,6 +107,18 @@ import {
   deletePaymentMethod,
   slugifyCode
 } from '../lib/db-payment-methods'
+import {
+  listInventory,
+  getInventorySummary,
+  getInventoryByCategory,
+  getLowStockItems,
+  listRecentTransactions,
+  listTransactionsFiltered,
+  createStockTransaction,
+  inventoryToCsv,
+  transactionsToCsv,
+  type StockTxnType
+} from '../lib/db-inventory'
 
 export const adminRoutes = new Hono<{ Bindings: Bindings; Variables: Variables }>()
 
@@ -729,6 +744,123 @@ adminRoutes.post('/danh-muc/:id/xoa', requireAdmin, async (c) => {
   await deleteCategory(db, id)
   return c.redirect('/admin/danh-muc')
 })
+
+// ==================== Kho hàng (admin only) ====================
+// HLA FreshFarm chỉ có 1 kho lưu trữ thật nên module này quản lý tồn kho theo sản phẩm,
+// không mô phỏng nhiều kho (Kho chính/mát/phụ) như ảnh tham chiếu.
+
+adminRoutes.get('/kho-hang', requireAdmin, async (c) => {
+  const db = c.env.DB
+  const user = c.get('user')!
+  const categoryId = Number(c.req.query('category_id') || 0) || undefined
+  const status = (String(c.req.query('status') || '').trim() || undefined) as 'du_hang' | 'sap_het' | 'het_hang' | undefined
+  const query = String(c.req.query('q') || '').trim()
+  const message = String(c.req.query('msg') || '').trim()
+
+  const [items, categories, summary, byCategory, lowStockItems, recentTransactions] = await Promise.all([
+    listInventory(db, { categoryId, status, query }),
+    listCategories(db),
+    getInventorySummary(db),
+    getInventoryByCategory(db),
+    getLowStockItems(db, 5),
+    listRecentTransactions(db, 5)
+  ])
+
+  return c.html(
+    <InventoryPage
+      user={user}
+      items={items}
+      categories={categories}
+      summary={summary}
+      byCategory={byCategory}
+      lowStockItems={lowStockItems}
+      recentTransactions={recentTransactions}
+      filters={{ categoryId: categoryId ? String(categoryId) : '', status: status || '', query }}
+      message={message || null}
+    />
+  )
+})
+
+adminRoutes.get('/kho-hang/xuat-file', requireAdmin, async (c) => {
+  const db = c.env.DB
+  const categoryId = Number(c.req.query('category_id') || 0) || undefined
+  const status = (String(c.req.query('status') || '').trim() || undefined) as 'du_hang' | 'sap_het' | 'het_hang' | undefined
+  const query = String(c.req.query('q') || '').trim()
+
+  const items = await listInventory(db, { categoryId, status, query })
+  const csv = inventoryToCsv(items)
+  const dateStr = new Date().toISOString().slice(0, 10)
+  return new Response(csv, {
+    headers: {
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': `attachment; filename="ton-kho-hlafreshfarm-${dateStr}.csv"`
+    }
+  })
+})
+
+/** Trang danh sách lịch sử giao dịch dùng chung cho 3 tab: nhap-kho / xuat-kho / kiem-kho */
+async function renderTransactionListPage(c: any, type: StockTxnType) {
+  const db = c.env.DB
+  const user = c.get('user')!
+  const query = String(c.req.query('q') || '').trim()
+  const message = String(c.req.query('msg') || '').trim()
+  const transactions = await listTransactionsFiltered(db, { type, query })
+  return c.html(<InventoryTransactionsPage user={user} type={type} transactions={transactions} query={query} message={message || null} />)
+}
+
+adminRoutes.get('/kho-hang/nhap-kho', requireAdmin, (c) => renderTransactionListPage(c, 'nhap'))
+adminRoutes.get('/kho-hang/xuat-kho', requireAdmin, (c) => renderTransactionListPage(c, 'xuat'))
+adminRoutes.get('/kho-hang/kiem-kho', requireAdmin, (c) => renderTransactionListPage(c, 'kiemke'))
+
+/** Trang form tạo giao dịch dùng chung cho 3 loại: nhap-kho / xuat-kho / kiem-kho */
+async function renderTransactionFormPage(c: any, type: StockTxnType, error?: string) {
+  const db = c.env.DB
+  const user = c.get('user')!
+  const productId = Number(c.req.query('product_id') || 0) || undefined
+  const products = await listAllProducts(db)
+  return c.html(<InventoryFormPage user={user} type={type} products={products} selectedProductId={productId} error={error} />)
+}
+
+adminRoutes.get('/kho-hang/nhap-kho/them', requireAdmin, (c) => renderTransactionFormPage(c, 'nhap'))
+adminRoutes.get('/kho-hang/xuat-kho/them', requireAdmin, (c) => renderTransactionFormPage(c, 'xuat'))
+adminRoutes.get('/kho-hang/kiem-kho/them', requireAdmin, (c) => renderTransactionFormPage(c, 'kiemke'))
+
+/** Xử lý tạo giao dịch kho dùng chung — chặn xuất kho vượt tồn kho hiện có, redirect kèm thông báo thành công */
+async function handleCreateTransaction(c: any, type: StockTxnType) {
+  const db = c.env.DB
+  const user = c.get('user')!
+  const body = await c.req.parseBody()
+  const productId = Number(body.product_id || 0)
+  const qty = Number(body.qty || 0)
+  const note = String(body.note || '').trim() || null
+  const createdBy = String(body.created_by || '').trim() || user.full_name || user.username
+
+  const tabPath = type === 'nhap' ? 'nhap-kho' : type === 'xuat' ? 'xuat-kho' : 'kiem-kho'
+
+  if (!productId || !Number.isFinite(qty) || qty < 0) {
+    return renderTransactionFormPage(c, type, 'Vui lòng chọn sản phẩm và nhập số lượng hợp lệ.')
+  }
+
+  try {
+    if (type === 'xuat') {
+      const product = await getProductById(db, productId)
+      if (!product) throw new Error('Không tìm thấy sản phẩm')
+      if (qty > product.stock_quantity) {
+        throw new Error(`Số lượng xuất (${qty}) vượt quá tồn kho hiện tại (${product.stock_quantity}).`)
+      }
+    }
+    await createStockTransaction(db, { productId, type, qty, note, createdBy })
+    const msg =
+      type === 'nhap' ? 'Đã ghi nhận nhập kho thành công.' : type === 'xuat' ? 'Đã ghi nhận xuất kho thành công.' : 'Đã cập nhật số liệu kiểm kho thành công.'
+    return c.redirect(`/admin/kho-hang/${tabPath}?msg=${encodeURIComponent(msg)}`)
+  } catch (err: any) {
+    return renderTransactionFormPage(c, type, err?.message || 'Có lỗi xảy ra khi ghi nhận giao dịch.')
+  }
+}
+
+adminRoutes.post('/kho-hang/nhap-kho/them', requireAdmin, (c) => handleCreateTransaction(c, 'nhap'))
+adminRoutes.post('/kho-hang/xuat-kho/them', requireAdmin, (c) => handleCreateTransaction(c, 'xuat'))
+adminRoutes.post('/kho-hang/kiem-kho/them', requireAdmin, (c) => handleCreateTransaction(c, 'kiemke'))
 
 // ==================== Phương thức thanh toán (admin only) ====================
 adminRoutes.get('/phuong-thuc-thanh-toan', requireAdmin, async (c) => {
