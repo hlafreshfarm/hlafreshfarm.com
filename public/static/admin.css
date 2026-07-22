@@ -244,8 +244,9 @@ body { margin: 0; font-family: 'Inter', system-ui, -apple-system, sans-serif; ba
 
 .segment-pill { display: inline-block; padding: 0.22rem 0.6rem; border-radius: 999px; font-size: 0.68rem; font-weight: 700; white-space: nowrap; }
 .segment-pill.seg-vip { background: #fef3c7; color: #92400e; }
-.segment-pill.seg-loyal { background: #dcfce7; color: #15803d; }
+.segment-pill.seg-loyal { background: #ede9fe; color: #6d28d9; }
 .segment-pill.seg-new { background: #dbeafe; color: #1d4ed8; }
+.segment-pill.seg-potential { background: #ffedd5; color: #c2410c; }
 .segment-pill.seg-inactive { background: #f3f4f6; color: #6b7280; }
 
 .customer-profile-card {
@@ -261,6 +262,34 @@ body { margin: 0; font-family: 'Inter', system-ui, -apple-system, sans-serif; ba
 .customer-profile-name-row { display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap; }
 .customer-profile-name-row h2 { margin: 0; font-size: 1.3rem; font-weight: 800; color: var(--text-main); }
 .customer-profile-contact { display: flex; gap: 1.1rem; flex-wrap: wrap; margin-top: 0.4rem; font-size: 0.85rem; color: var(--text-muted); }
+
+/* ==================== Khách hàng: bảng có avatar + 5 KPI cards + panel ghi chú ==================== */
+.customers-kpi-grid { grid-template-columns: repeat(5, 1fr); }
+.customers-kpi-grid .admin-kpi-card { padding: 1.1rem 1.15rem; gap: 0.55rem; }
+.customers-kpi-grid .admin-kpi-value { font-size: 1.3rem; }
+.customers-kpi-grid .admin-kpi-icon { width: 2.3rem; height: 2.3rem; font-size: 1rem; }
+
+.customer-cell { display: flex; align-items: center; gap: 0.7rem; }
+.customer-cell-avatar {
+  width: 2.3rem; height: 2.3rem; border-radius: 50%; flex-shrink: 0;
+  background: linear-gradient(135deg, var(--brand-green) 0%, var(--brand-green-dark) 100%);
+  color: white; display: flex; align-items: center; justify-content: center; font-size: 0.9rem; font-weight: 700;
+}
+.customer-cell-name { font-weight: 600; font-size: 0.85rem; color: var(--text-main); }
+.customer-cell-sub { font-size: 0.74rem; color: var(--text-muted); margin-top: 0.1rem; }
+
+.customer-detail-grid { display: grid; grid-template-columns: 1fr 320px; gap: 1.15rem; align-items: start; }
+.customer-info-list { display: flex; flex-direction: column; gap: 0.7rem; }
+.customer-info-row { display: flex; align-items: flex-start; gap: 0.6rem; font-size: 0.85rem; color: var(--text-main); }
+.customer-info-row i { width: 1.1rem; text-align: center; color: #9ca3af; margin-top: 0.15rem; flex-shrink: 0; }
+.customer-info-row-label { color: var(--text-muted); font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; display: block; margin-bottom: 0.1rem; }
+
+.customer-note-form textarea {
+  width: 100%; min-height: 110px; resize: vertical; border: 1px solid var(--border-soft); border-radius: 0.6rem;
+  padding: 0.6rem 0.75rem; font-size: 0.85rem; font-family: inherit; color: var(--text-main); background: var(--bg-app);
+}
+.customer-note-form textarea:focus { outline: none; border-color: var(--brand-green); background: white; }
+.customer-note-meta { font-size: 0.72rem; color: var(--text-muted); margin-top: 0.4rem; }
 
 .admin-btn {
   display: inline-flex; align-items: center; gap: 0.4rem;
@@ -554,8 +583,10 @@ body { margin: 0; font-family: 'Inter', system-ui, -apple-system, sans-serif; ba
   .admin-dash-row-2col { grid-template-columns: 1fr; }
   .orders-kpi-grid { grid-template-columns: repeat(3, 1fr); }
   .products-kpi-grid { grid-template-columns: repeat(3, 1fr); }
+  .customers-kpi-grid { grid-template-columns: repeat(3, 1fr); }
   .orders-main-grid { grid-template-columns: 1fr; }
   .order-detail-grid { grid-template-columns: 1fr; }
+  .customer-detail-grid { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 768px) {
@@ -582,6 +613,7 @@ body { margin: 0; font-family: 'Inter', system-ui, -apple-system, sans-serif; ba
   .customer-profile-card { flex-direction: column; align-items: flex-start; text-align: left; }
   .orders-kpi-grid { grid-template-columns: repeat(2, 1fr); }
   .products-kpi-grid { grid-template-columns: repeat(2, 1fr); }
+  .customers-kpi-grid { grid-template-columns: repeat(2, 1fr); }
   .orders-toolbar { flex-direction: column; align-items: stretch; }
   .orders-toolbar-actions { justify-content: stretch; }
   .orders-toolbar-actions .admin-btn { flex: 1; justify-content: center; }

@@ -9,11 +9,12 @@
 // Mọi số liệu (tổng đơn, tổng chi tiêu, ngày mua đầu/cuối...) đều tính trực
 // tiếp từ dữ liệu đơn hàng thật trong D1 — không có số liệu giả định.
 
-export type CustomerSegment = 'vip' | 'thuong_xuyen' | 'moi' | 'khong_hoat_dong'
+export type CustomerSegment = 'vip' | 'thuong_xuyen' | 'tiem_nang' | 'moi' | 'khong_hoat_dong'
 
 export const CUSTOMER_SEGMENT_LABELS: Record<CustomerSegment, string> = {
   vip: 'VIP',
   thuong_xuyen: 'Thân thiết',
+  tiem_nang: 'Tiềm năng',
   moi: 'Mới',
   khong_hoat_dong: 'Không hoạt động'
 }
@@ -42,11 +43,14 @@ export interface Customer extends CustomerRow {
  * - VIP: đã chi tiêu (đơn không huỷ) >= 1.000.000đ HOẶC có >= 5 đơn hoàn tất
  * - Thân thiết: có >= 2 đơn hoàn tất
  * - Không hoạt động: đơn gần nhất cách đây > 60 ngày (và không thuộc VIP/Thân thiết)
+ * - Tiềm năng: có đơn bị huỷ nhưng chưa có đơn nào hoàn tất (đã quan tâm mua nhưng chưa
+ *   "chốt" thành công — nhóm khách cần chăm sóc thêm để chuyển đổi thành khách mua thật)
  * - Mới: còn lại — 1 đơn hoàn tất, mua gần đây
  */
 export function classifySegment(c: CustomerRow, now: Date = new Date()): CustomerSegment {
   if (c.total_spent >= 1_000_000 || c.completed_orders >= 5) return 'vip'
   if (c.completed_orders >= 2) return 'thuong_xuyen'
+  if (c.completed_orders === 0 && c.cancelled_orders > 0) return 'tiem_nang'
   const lastOrderMs = new Date(c.last_order_at.replace(' ', 'T') + 'Z').getTime()
   const daysSinceLast = (now.getTime() - lastOrderMs) / (1000 * 60 * 60 * 24)
   if (!isNaN(daysSinceLast) && daysSinceLast > 60) return 'khong_hoat_dong'
@@ -103,30 +107,85 @@ export async function listCustomers(db: D1Database): Promise<Customer[]> {
 export interface CustomerStats {
   totalCustomers: number
   vipCount: number
+  loyalCount: number
   newCount: number
+  potentialCount: number
   inactiveCount: number
+  totalSpent: number
   avgSpentPerCustomer: number
+  avgOrderValue: number
 }
 
 export function computeCustomerStats(customers: Customer[]): CustomerStats {
   const totalCustomers = customers.length
   let vipCount = 0
+  let loyalCount = 0
   let newCount = 0
+  let potentialCount = 0
   let inactiveCount = 0
   let totalSpent = 0
+  let totalCompletedOrders = 0
   for (const c of customers) {
     if (c.segment === 'vip') vipCount++
+    if (c.segment === 'thuong_xuyen') loyalCount++
     if (c.segment === 'moi') newCount++
+    if (c.segment === 'tiem_nang') potentialCount++
     if (c.segment === 'khong_hoat_dong') inactiveCount++
     totalSpent += c.total_spent
+    totalCompletedOrders += c.completed_orders
   }
   return {
     totalCustomers,
     vipCount,
+    loyalCount,
     newCount,
+    potentialCount,
     inactiveCount,
-    avgSpentPerCustomer: totalCustomers > 0 ? Math.round(totalSpent / totalCustomers) : 0
+    totalSpent,
+    avgSpentPerCustomer: totalCustomers > 0 ? Math.round(totalSpent / totalCustomers) : 0,
+    avgOrderValue: totalCompletedOrders > 0 ? Math.round(totalSpent / totalCompletedOrders) : 0
   }
+}
+
+// ==================== So sánh theo khoảng thời gian (tính % thay đổi cho KPI cards) ====================
+// Cùng cách làm với db-orders.ts (getOrdersSummaryToday/ThisMonth...): đếm số KHÁCH HÀNG MỚI XUẤT HIỆN
+// (đơn đầu tiên rơi vào khoảng thời gian đó) và tổng chi tiêu phát sinh trong khoảng thời gian đó.
+
+export interface CustomerPeriodSummary {
+  newCustomers: number // số điện thoại có đơn ĐẦU TIÊN rơi vào khoảng thời gian này
+  spent: number // tổng chi tiêu (đơn không huỷ) phát sinh trong khoảng thời gian này
+  orders: number // số đơn (không huỷ) phát sinh trong khoảng thời gian này
+}
+
+async function summarizeCustomersWhere(db: D1Database, periodWhereSql: string): Promise<CustomerPeriodSummary> {
+  const row = await db
+    .prepare(
+      `SELECT
+         COUNT(*) as orders,
+         COALESCE(SUM(total_amount), 0) as spent
+       FROM orders WHERE status != 'huy' AND ${periodWhereSql}`
+    )
+    .first<{ orders: number; spent: number }>()
+
+  const newRow = await db
+    .prepare(
+      `WITH first_order AS (
+         SELECT phone, MIN(created_at) as first_at FROM orders GROUP BY phone
+       )
+       SELECT COUNT(*) as cnt FROM first_order WHERE ${periodWhereSql.replace(/created_at/g, 'first_at')}`
+    )
+    .first<{ cnt: number }>()
+
+  return { newCustomers: newRow?.cnt || 0, spent: row?.spent || 0, orders: row?.orders || 0 }
+}
+
+/** Tháng này: khách mới xuất hiện + chi tiêu phát sinh */
+export async function getCustomersSummaryThisMonth(db: D1Database): Promise<CustomerPeriodSummary> {
+  return summarizeCustomersWhere(db, `strftime('%Y-%m', created_at) = strftime('%Y-%m', 'now')`)
+}
+/** Tháng trước: khách mới xuất hiện + chi tiêu phát sinh */
+export async function getCustomersSummaryLastMonth(db: D1Database): Promise<CustomerPeriodSummary> {
+  return summarizeCustomersWhere(db, `strftime('%Y-%m', created_at) = strftime('%Y-%m', 'now', '-1 month')`)
 }
 
 /** Chi tiết 1 khách hàng theo số điện thoại (dùng cho trang hồ sơ khách hàng) */
@@ -137,6 +196,23 @@ export async function getCustomerByPhone(db: D1Database, phone: string): Promise
     .first<CustomerRow>()
   if (!row) return null
   return { ...row, segment: classifySegment(row, new Date()) }
+}
+
+// ==================== Ghi chú nội bộ về khách hàng (bảng customer_notes) ====================
+
+export async function getCustomerNote(db: D1Database, phone: string): Promise<string> {
+  const row = await db.prepare(`SELECT note FROM customer_notes WHERE phone = ?`).bind(phone).first<{ note: string }>()
+  return row?.note || ''
+}
+
+export async function saveCustomerNote(db: D1Database, phone: string, note: string, updatedBy: string): Promise<void> {
+  await db
+    .prepare(
+      `INSERT INTO customer_notes (phone, note, updated_by, updated_at) VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+       ON CONFLICT(phone) DO UPDATE SET note = excluded.note, updated_by = excluded.updated_by, updated_at = CURRENT_TIMESTAMP`
+    )
+    .bind(phone, note, updatedBy)
+    .run()
 }
 
 /** Escape 1 giá trị để an toàn khi ghi vào file CSV (bọc trong dấu ngoặc kép nếu cần) */

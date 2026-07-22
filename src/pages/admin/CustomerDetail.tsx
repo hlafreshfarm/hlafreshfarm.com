@@ -10,11 +10,13 @@ interface CustomerDetailPageProps {
   customer: Customer
   orders: OrderRow[]
   paymentLabels?: Record<string, string>
+  note: string
 }
 
 const SEGMENT_PILL_CLASS: Record<CustomerSegment, string> = {
   vip: 'seg-vip',
   thuong_xuyen: 'seg-loyal',
+  tiem_nang: 'seg-potential',
   moi: 'seg-new',
   khong_hoat_dong: 'seg-inactive'
 }
@@ -25,7 +27,7 @@ const FALLBACK_PAYMENT_LABELS: Record<string, string> = {
   bank_transfer: 'Chuyển khoản'
 }
 
-export const CustomerDetailPage: FC<CustomerDetailPageProps> = ({ user, customer, orders, paymentLabels = {} }) => {
+export const CustomerDetailPage: FC<CustomerDetailPageProps> = ({ user, customer, orders, paymentLabels = {}, note }) => {
   return (
     <AdminLayout title="Hồ sơ khách hàng" activePath="/admin/khach-hang" user={user}>
       <a href="/admin/khach-hang" class="admin-panel-link" style="display:inline-flex;margin-bottom:1rem;">
@@ -51,7 +53,7 @@ export const CustomerDetailPage: FC<CustomerDetailPageProps> = ({ user, customer
         </a>
       </div>
 
-      {/* ==================== KPI tóm tắt ==================== */}
+      {/* ==================== KPI tóm tắt (Thống kê mua hàng) ==================== */}
       <div class="admin-kpi-grid" style="margin-top:1.15rem;">
         <div class="admin-kpi-card">
           <div class="admin-kpi-top">
@@ -81,54 +83,74 @@ export const CustomerDetailPage: FC<CustomerDetailPageProps> = ({ user, customer
         </div>
         <div class="admin-kpi-card">
           <div class="admin-kpi-top">
-            <span class="admin-kpi-label">Khách hàng từ</span>
+            <span class="admin-kpi-label">Lần mua gần nhất</span>
             <span class="admin-kpi-icon icon-red"><i class="fas fa-calendar"></i></span>
           </div>
-          <div class="admin-kpi-value" style="font-size:1.1rem;">{customer.first_order_at.slice(0, 10)}</div>
-          <div class="admin-kpi-trend-note" style="font-size:0.78rem;">Mua gần nhất: {customer.last_order_at.slice(0, 10)}</div>
+          <div class="admin-kpi-value" style="font-size:1.1rem;">{customer.last_order_at.slice(0, 10)}</div>
+          <div class="admin-kpi-trend-note" style="font-size:0.78rem;">Là khách hàng từ: {customer.first_order_at.slice(0, 10)}</div>
         </div>
       </div>
 
-      {/* ==================== Lịch sử đơn hàng ==================== */}
-      <div class="admin-panel" style="margin-top:1.15rem;">
-        <div class="admin-panel-header">
-          <span><i class="fas fa-clock-rotate-left mr-2" style="color:#4caf50;"></i>Lịch sử đơn hàng ({orders.length})</span>
-        </div>
-        {orders.length === 0 ? (
-          <div class="empty-state">
-            <i class="fas fa-inbox"></i>
-            Chưa có đơn hàng nào
+      {/* ==================== Đơn hàng gần đây + Ghi chú (2 cột) ==================== */}
+      <div class="customer-detail-grid" style="margin-top:1.15rem;">
+        <div class="admin-panel" style="margin-bottom:0;">
+          <div class="admin-panel-header">
+            <span><i class="fas fa-clock-rotate-left mr-2" style="color:#4caf50;"></i>Đơn hàng gần đây ({orders.length})</span>
           </div>
-        ) : (
-          <div style="overflow-x:auto;">
-            <table class="admin-table">
-              <thead>
-                <tr>
-                  <th>Mã đơn</th>
-                  <th>Tổng tiền</th>
-                  <th>Thanh toán</th>
-                  <th>Trạng thái</th>
-                  <th>Ngày đặt</th>
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody>
-                {orders.map((o) => (
+          {orders.length === 0 ? (
+            <div class="empty-state">
+              <i class="fas fa-inbox"></i>
+              Chưa có đơn hàng nào
+            </div>
+          ) : (
+            <div style="overflow-x:auto;">
+              <table class="admin-table">
+                <thead>
                   <tr>
-                    <td><strong>{o.order_code}</strong></td>
-                    <td><strong style="color:#66a530;">{formatPrice(o.total_amount)}</strong></td>
-                    <td><span class="pm-badge">{paymentLabels[o.payment_method] || FALLBACK_PAYMENT_LABELS[o.payment_method] || o.payment_method}</span></td>
-                    <td><span class={`status-pill status-${o.status}`}>{ORDER_STATUS_LABELS[o.status as keyof typeof ORDER_STATUS_LABELS] || o.status}</span></td>
-                    <td style="font-size:0.8rem;color:#6b7280;white-space:nowrap;">{o.created_at}</td>
-                    <td>
-                      <a href="/admin/don-hang" class="admin-panel-link">Chi tiết</a>
-                    </td>
+                    <th>Mã đơn</th>
+                    <th>Tổng tiền</th>
+                    <th>Thanh toán</th>
+                    <th>Trạng thái</th>
+                    <th>Ngày đặt</th>
+                    <th></th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+                </thead>
+                <tbody>
+                  {orders.map((o) => {
+                    const isPaid = o.payment_method !== 'cod'
+                    return (
+                      <tr>
+                        <td><strong>{o.order_code}</strong></td>
+                        <td><strong style="color:#66a530;">{formatPrice(o.total_amount)}</strong></td>
+                        <td>
+                          <span class={`pm-badge ${isPaid ? 'pm-badge-paid' : ''}`}>
+                            {isPaid ? 'Đã thanh toán' : (paymentLabels[o.payment_method] || FALLBACK_PAYMENT_LABELS[o.payment_method] || 'COD')}
+                          </span>
+                        </td>
+                        <td><span class={`status-pill status-${o.status}`}>{ORDER_STATUS_LABELS[o.status as keyof typeof ORDER_STATUS_LABELS] || o.status}</span></td>
+                        <td style="font-size:0.8rem;color:#6b7280;white-space:nowrap;">{o.created_at}</td>
+                        <td>
+                          <a href={`/admin/don-hang/${o.id}`} class="admin-panel-link">Chi tiết</a>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+
+        <div class="admin-side-card">
+          <div class="admin-side-card-title"><i class="fas fa-note-sticky mr-2" style="color:#66a530;"></i>Ghi chú</div>
+          <form method="post" action={`/admin/khach-hang/${encodeURIComponent(customer.phone)}/ghi-chu`} class="customer-note-form">
+            <textarea name="note" placeholder="Ghi chú nội bộ về khách hàng này (thói quen mua hàng, lưu ý giao hàng...)">{note}</textarea>
+            <div class="customer-note-meta">Chỉ hiển thị trong trang quản trị, khách hàng không thấy ghi chú này.</div>
+            <button type="submit" class="admin-btn admin-btn-primary admin-btn-sm" style="width:100%;justify-content:center;margin-top:0.75rem;">
+              <i class="fas fa-floppy-disk mr-1"></i>Lưu ghi chú
+            </button>
+          </form>
+        </div>
       </div>
     </AdminLayout>
   )

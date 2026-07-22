@@ -14,6 +14,27 @@ Tất cả các thay đổi đáng chú ý của dự án **HLA FreshFarm** đư
 
 ---
 
+## [2.5.8] — 2026-07-22
+
+### Thay đổi (Changed) — xây mới module "Khách hàng" trong Admin Dashboard theo ảnh giao diện tham chiếu
+- **Trang danh sách (`/admin/khach-hang`) xây mới hoàn toàn** theo bố cục/phong cách ảnh mockup người dùng cung cấp (tab bar 4 tab, toolbar "Thêm khách hàng"/"Xuất CSV", 5 thẻ KPI có % so sánh, thanh lọc, bảng 7 cột có avatar tròn, chân phân trang) — tái dùng trực tiếp các pattern đã xây cho Đơn hàng/Sản phẩm/Kho hàng (`order-tabs`/`order-tab`, `admin-kpi-grid`, `admin-panel`, `admin-filter-bar`, `admin-table`, `orders-pagination`/`page-btn`, `order-actions`/`order-action-btn`)
+- **Thích ứng bắt buộc vì HLA FreshFarm chỉ có 3 khách hàng thật / 4 đơn hàng** (suy ra từ `orders.phone`, không có bảng `customers` riêng — xem chú thích đầu file `db-customers.ts`), khác hẳn ảnh tham chiếu mô tả quy mô "2.486 khách hàng / 249 trang":
+  - **Không bịa thêm khách hàng giả để lấp đầy quy mô ảnh mẫu** — phân trang/thẻ KPI/bảng vẫn xây đầy đủ tính năng như ảnh, chỉ hiển thị đúng số liệu thật (hiện tại: "Hiển thị 1-3 của 3 khách hàng", 1 trang duy nhất)
+  - **Nút "+ Thêm khách hàng"**: vì khách hàng được suy ra hoàn toàn từ đơn hàng (không có form "tạo khách hàng" độc lập trong data model hiện tại), nút này dẫn tới `/admin/don-hang/tao-moi` (tạo đơn hàng thủ công — cách duy nhất một số điện thoại mới trở thành "khách hàng" trong hệ thống), có tooltip giải thích rõ
+  - **4 tab phân loại đổi tên/nhóm lại để khớp hệ thống segment sẵn có** (`vip`/`thuong_xuyen`/`moi`/`khong_hoat_dong` — xem `classifySegment()`): tab "Tất cả", "Khách hàng mới" (`moi`), "Khách hàng thân thiết" (gộp `thuong_xuyen` + `vip`, vì VIP cũng là khách rất thân thiết), và **thêm segment mới `tiem_nang`** (Tiềm năng — khách có đơn bị huỷ nhưng chưa có đơn nào hoàn tất, cần chăm sóc thêm để chuyển đổi) để khớp đúng 4 tab của ảnh tham chiếu — không có khách hàng thật nào thuộc nhóm này ở thời điểm hiện tại nên tab hiển thị trống, đúng thực tế
+  - **Right-side detail panel động (click dòng → panel bên phải cập nhật) trong ảnh mẫu KHÔNG triển khai** vì đây là app JSX render phía server (không có SPA/client-side reactivity) — giữ nguyên pattern đã có: trang hồ sơ riêng `/admin/khach-hang/:phone` (đúng tiền lệ `OrderDetail.tsx`, `CategoryForm.tsx`...), bổ sung thêm phần **"Ghi chú"** ở trang này (xem mục Thêm mới) để khớp đầy đủ nội dung panel trong ảnh (Thông tin khách hàng/Thống kê mua hàng/Đơn hàng gần đây/Ghi chú)
+  - **5 thẻ KPI có % so với kỳ trước** (trước đây chỉ có ghi chú tĩnh, không có % thật) — thêm 2 hàm mới `getCustomersSummaryThisMonth()`/`getCustomersSummaryLastMonth()` trong `db-customers.ts` (đúng pattern `getOrdersSummaryThisMonth/LastMonth` của `db-orders.ts`) để tính % tăng trưởng khách mới/tổng chi tiêu/giá trị đơn TB theo tháng, dùng cùng công thức `pct()` với module Đơn hàng
+  - **Thêm phân trang thật** (trước đây `listCustomers()` trả về toàn bộ không phân trang) — lọc/sắp xếp toàn bộ rồi cắt trang ở tầng route (`filterAndSortCustomers()` dùng chung cho trang danh sách + xuất CSV, đảm bảo CSV luôn khớp đúng bộ lọc/tab đang xem)
+
+### Thêm mới (Added)
+- **Migration `migrations/0010_customer_notes.sql`**: tạo bảng **`customer_notes`** (`phone` PK, `note`, `updated_by`, `updated_at`) — ghi chú NỘI BỘ của admin/nhân viên về khách hàng (thói quen mua hàng, lưu ý giao hàng...), tách biệt hoàn toàn khỏi đơn hàng, không seed dữ liệu mẫu; đã áp dụng thành công vào D1 local
+- **`db-customers.ts`**: thêm segment `tiem_nang` vào `CustomerSegment`/`CUSTOMER_SEGMENT_LABELS`/`classifySegment()`; thêm `CustomerPeriodSummary`/`getCustomersSummaryThisMonth()`/`getCustomersSummaryLastMonth()`; thêm `getCustomerNote()`/`saveCustomerNote()` (đọc/lưu ghi chú, dùng `INSERT ... ON CONFLICT DO UPDATE`); mở rộng `CustomerStats` (`loyalCount`, `potentialCount`, `totalSpent`, `avgOrderValue`)
+- **Trang hồ sơ khách hàng (`CustomerDetail.tsx`)**: đổi layout 2 cột (`customer-detail-grid`) — cột trái "Đơn hàng gần đây" (đổi tên từ "Lịch sử đơn hàng" theo đúng nhãn ảnh mẫu, có link "Chi tiết" dẫn thẳng tới đơn), cột phải thêm thẻ **"Ghi chú"** mới (textarea + nút Lưu, gửi `POST /admin/khach-hang/:phone/ghi-chu`)
+- **Route mới** `POST /admin/khach-hang/:phone/ghi-chu` (lưu ghi chú khách hàng)
+- **CSS mới trong `admin.css`**: `.segment-pill.seg-potential` (cam, cho nhóm Tiềm năng), `.customers-kpi-grid` (5 cột + responsive), `.customer-cell`/`-avatar`/`-name`/`-sub` (avatar tròn trong bảng danh sách), `.customer-detail-grid`, `.customer-info-list`/`-row`/`-row-label`, `.customer-note-form`/`textarea`, `.customer-note-meta` — kèm responsive Tablet (≤1100px) và Mobile (≤768px)
+
+---
+
 ## [2.5.7] — 2026-07-22
 
 ### Thay đổi (Changed) — xây dựng mới module "Kho hàng" trong Admin Dashboard theo ảnh giao diện tham chiếu

@@ -52,7 +52,10 @@ import {
   getCustomerByPhone,
   computeCustomerStats,
   customersToCsv,
-  CUSTOMER_SEGMENT_LABELS,
+  getCustomersSummaryThisMonth,
+  getCustomersSummaryLastMonth,
+  getCustomerNote,
+  saveCustomerNote,
   type CustomerSegment
 } from '../lib/db-customers'
 import {
@@ -359,60 +362,81 @@ adminRoutes.post('/don-hang/:id/trang-thai', async (c) => {
 })
 
 // ==================== Khách hàng (admin + staff) ====================
-adminRoutes.get('/khach-hang', async (c) => {
-  const db = c.env.DB
-  const user = c.get('user')!
-  const query = String(c.req.query('q') || '').trim()
-  const segment = String(c.req.query('segment') || '').trim()
-  const sort = String(c.req.query('sort') || 'recent').trim()
-
-  let customers = await listCustomers(db)
-  const stats = computeCustomerStats(customers)
-
+// Lọc theo TAB (Tất cả/Mới/Thân thiết/Tiềm năng — xem matchesTab() trong Customers.tsx) dùng chung
+// cho cả trang danh sách và xuất CSV, để đảm bảo CSV xuất ra đúng với danh sách đang xem trên màn hình.
+function filterAndSortCustomers(
+  customers: import('../lib/db-customers').Customer[],
+  query: string,
+  tab: string,
+  sort: string
+) {
+  let result = customers
   if (query) {
     const q = query.toLowerCase()
-    customers = customers.filter(
+    result = result.filter(
       (c) =>
         c.customer_name.toLowerCase().includes(q) ||
         c.phone.includes(q) ||
         (c.email || '').toLowerCase().includes(q)
     )
   }
-  if (segment && Object.keys(CUSTOMER_SEGMENT_LABELS).includes(segment)) {
-    customers = customers.filter((c) => c.segment === (segment as CustomerSegment))
+  if (tab) {
+    result = result.filter((c) => (tab === 'thuong_xuyen' ? c.segment === 'thuong_xuyen' || c.segment === 'vip' : c.segment === (tab as CustomerSegment)))
   }
-
-  if (sort === 'spent') customers.sort((a, b) => b.total_spent - a.total_spent)
-  else if (sort === 'orders') customers.sort((a, b) => b.total_orders - a.total_orders)
-  else if (sort === 'name') customers.sort((a, b) => a.customer_name.localeCompare(b.customer_name, 'vi'))
+  if (sort === 'spent') result = [...result].sort((a, b) => b.total_spent - a.total_spent)
+  else if (sort === 'orders') result = [...result].sort((a, b) => b.total_orders - a.total_orders)
+  else if (sort === 'name') result = [...result].sort((a, b) => a.customer_name.localeCompare(b.customer_name, 'vi'))
   // 'recent' (mặc định) đã được sắp theo last_order_at DESC từ listCustomers()
+  return result
+}
 
-  return c.html(<CustomersPage user={user} customers={customers} stats={stats} query={query} segment={segment} sort={sort} />)
+adminRoutes.get('/khach-hang', async (c) => {
+  const db = c.env.DB
+  const user = c.get('user')!
+  const query = String(c.req.query('q') || '').trim()
+  const tab = String(c.req.query('tab') || '').trim()
+  const sort = String(c.req.query('sort') || 'recent').trim()
+  const pageSize = Number(c.req.query('page_size') || 10) || 10
+
+  const [allCustomers, summaryThisMonth, summaryLastMonth] = await Promise.all([
+    listCustomers(db),
+    getCustomersSummaryThisMonth(db),
+    getCustomersSummaryLastMonth(db)
+  ])
+  const stats = computeCustomerStats(allCustomers)
+  const filtered = filterAndSortCustomers(allCustomers, query, tab, sort)
+
+  const total = filtered.length
+  const totalPages = Math.max(1, Math.ceil(total / pageSize))
+  const page = Math.min(Math.max(1, Number(c.req.query('page') || 1) || 1), totalPages)
+  const pageCustomers = filtered.slice((page - 1) * pageSize, page * pageSize)
+
+  return c.html(
+    <CustomersPage
+      user={user}
+      customers={pageCustomers}
+      total={total}
+      page={page}
+      pageSize={pageSize}
+      totalPages={totalPages}
+      stats={stats}
+      summaryThisMonth={summaryThisMonth}
+      summaryLastMonth={summaryLastMonth}
+      query={query}
+      tab={tab}
+      sort={sort}
+    />
+  )
 })
 
 adminRoutes.get('/khach-hang/xuat-file', async (c) => {
   const db = c.env.DB
   const query = String(c.req.query('q') || '').trim()
-  const segment = String(c.req.query('segment') || '').trim()
+  const tab = String(c.req.query('tab') || '').trim()
   const sort = String(c.req.query('sort') || 'recent').trim()
 
-  let customers = await listCustomers(db)
-
-  if (query) {
-    const q = query.toLowerCase()
-    customers = customers.filter(
-      (c) =>
-        c.customer_name.toLowerCase().includes(q) ||
-        c.phone.includes(q) ||
-        (c.email || '').toLowerCase().includes(q)
-    )
-  }
-  if (segment && Object.keys(CUSTOMER_SEGMENT_LABELS).includes(segment)) {
-    customers = customers.filter((c) => c.segment === (segment as CustomerSegment))
-  }
-  if (sort === 'spent') customers.sort((a, b) => b.total_spent - a.total_spent)
-  else if (sort === 'orders') customers.sort((a, b) => b.total_orders - a.total_orders)
-  else if (sort === 'name') customers.sort((a, b) => a.customer_name.localeCompare(b.customer_name, 'vi'))
+  const allCustomers = await listCustomers(db)
+  const customers = filterAndSortCustomers(allCustomers, query, tab, sort)
 
   const csv = customersToCsv(customers)
   const dateStr = new Date().toISOString().slice(0, 10)
@@ -444,17 +468,29 @@ adminRoutes.get('/khach-hang/:phone', async (c) => {
   const db = c.env.DB
   const user = c.get('user')!
   const phone = decodeURIComponent(c.req.param('phone'))
-  const [customer, orders, allMethods] = await Promise.all([
+  const [customer, orders, allMethods, note] = await Promise.all([
     getCustomerByPhone(db, phone),
     listOrdersByPhone(db, phone),
-    listAllPaymentMethods(db)
+    listAllPaymentMethods(db),
+    getCustomerNote(db, phone)
   ])
   if (!customer) return c.text('Không tìm thấy khách hàng', 404)
 
   const paymentLabels: Record<string, string> = {}
   allMethods.forEach((m) => { paymentLabels[m.code] = m.name })
 
-  return c.html(<CustomerDetailPage user={user} customer={customer} orders={orders} paymentLabels={paymentLabels} />)
+  return c.html(<CustomerDetailPage user={user} customer={customer} orders={orders} paymentLabels={paymentLabels} note={note} />)
+})
+
+adminRoutes.post('/khach-hang/:phone/ghi-chu', async (c) => {
+  const db = c.env.DB
+  const user = c.get('user')!
+  const phone = decodeURIComponent(c.req.param('phone'))
+  const form = await c.req.formData()
+  const note = String(form.get('note') || '').trim()
+
+  await saveCustomerNote(db, phone, note, user.full_name || user.username)
+  return c.redirect(`/admin/khach-hang/${encodeURIComponent(phone)}`)
 })
 
 // ==================== Products (admin only) ====================
