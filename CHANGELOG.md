@@ -17,6 +17,29 @@ Tất cả các thay đổi đáng chú ý của dự án **HLA FreshFarm** đư
 
 ---
 
+## [2.8.0] — 2026-07-22
+
+### Thay đổi (Changed) — thiết kế lại trang chi tiết sản phẩm công khai `/products/nhang-vetiver`
+
+- **`NhangVetiver.tsx` mở rộng từ 8 lên 12 khối nội dung**, giữ nguyên cấu trúc/Layout/component chung (`QuickOrderButton`, `PriceBlock`, `ProductToastAndSpinner`, `QuickOrderFormModal`) và 8 khối gốc (Hero/Vấn đề/Thành phần/Lợi ích/So sánh/Đánh giá/Ưu đãi/Hướng dẫn dùng) — bám sát bố cục, màu sắc (`#5a4a3a`/`#66a530`/`#d1beaa`), typography (`heading-font`), khoảng cách (`section-padding`) đang dùng toàn site, dựa theo file HTML marketing tham chiếu `nhang-vetiver.html` do người dùng cung cấp
+- **Thêm khối "Câu chuyện sản phẩm" + banner quy trình sản xuất 5 bước** (🌾 Thu hoạch → ☀️ Phơi nắng → ⚙️ Xay mịn → 🌿 Se cùng keo bời lời → ✨ Phơi khô), dùng ảnh thật `Re-vetiver.webp` đã có sẵn trong `public/static/images/`
+- **Thêm khối "6 Bước Thanh Tẩy Năng Lượng Nhà Cửa Với Nhang Vetiver"** — nội dung chính bám theo ảnh tham chiếu người dùng cung cấp, tái hiện bằng HTML/CSS thuần (không nhúng ảnh ngoài) chia 3 giai đoạn: **Chuẩn Bị** (Dọn Dẹp & Mở Cửa / Tâm Thế An Tĩnh / Thắp Hương Xin Phép), **Thực Hiện Thanh Tẩy** (Xông Theo Chiều Kim Đồng Hồ / Đưa Khí Xấu Ra Ngoài / Mời Năng Lượng Tốt Vào Nhà), **Hoàn Tất & Lưu Ý** (Hoàn Tất Nghi Lễ / Vì Sao Nên Dùng Nhang Vetiver / Khi Nào Nên Thanh Tẩy) + trích dẫn "Như rễ Vetiver giữ đất không trôi, hương Vetiver giữ tâm không lung lay" — chọn HTML/CSS thay vì nhúng ảnh để nội dung 100% tiếng Việt, không mang watermark/artefact từ công cụ tạo ảnh gốc, nhất quán triết lý server-render không phụ thuộc ảnh tĩnh của site
+- **Thêm khối "Vetiver & Năng Lượng Đất: Tìm Về Sự Ổn Định"** (phong thủy) dùng ảnh thật `Vetiver-nang-luong.jpg` đã có sẵn trong `public/static/images/` (xác nhận trùng khớp ảnh tham chiếu người dùng cung cấp)
+- **Khối "Thành Phần" bổ sung ô "Xuất Xứ Rõ Ràng" dạng highlight** (viền vàng, giống bố cục HTML tham chiếu) thay cho đoạn text thường trước đây
+- **Thêm khối "Cam Kết Từ HLA FreshFarm"** (5 mục: 100% Tự Nhiên / Không Hương Liệu / Không Phụ Gia / Sản Xuất Chuẩn / Hoàn Tiền 100%)
+- **Khối "Hướng Dẫn Sử Dụng" bổ sung ảnh thật `cach-dung-Vetiver.jpg`** (lư xông + nến nhang) kèm 4 gợi ý dùng đúng cách
+- **Thêm khối FAQ (6 câu hỏi)** dùng `<details>/<summary>` HTML thuần (không JS) để giữ đúng triết lý "không phụ thuộc JS framework" của site — tương đương `toggleFAQ()` ở file HTML tham chiếu nhưng không cần thêm hàm mới vào `app.js`
+- **Dữ liệu động lấy từ D1 thật** (`p.unit`, `p.price_original`, `p.price_sale`, `p.image`, `p.sku`, `p.name`) — không bịa số liệu mới; các nội dung tĩnh (quy trình sản xuất, nghi lễ, cam kết, FAQ) đều lấy nguyên văn từ tài liệu marketing/ảnh tham chiếu do người dùng cung cấp, không thêm nội dung ngoài ngành hàng
+- **CSS mới trong `styles.css`**: `.process-step-box`/`-icon` (banner quy trình), `.ritual-stage-title`/`-number`, `.ritual-step-card`/`-icon`/`-num` (khối 6 bước thanh tẩy), `.commitment-card` (khối cam kết), `.faq-item`/`-summary`/`-chevron`/`-answer` (accordion FAQ thuần CSS qua thuộc tính `[open]` — không thêm JS)
+
+### Đã kiểm tra (Verified)
+- `npm run build` thành công, không lỗi TypeScript/JSX
+- `GET /products/nhang-vetiver` trả 200, đủ 9 `.ritual-step-card`, 6 `.faq-item`, 5 `.process-step-box`, 5 `.commitment-card`, cả 3 ảnh thật (`Vetiver-nang-luong.jpg`, `cach-dung-Vetiver.jpg`, `Re-vetiver.webp`) đều xuất hiện trong HTML trả về
+- Không có console error khi tải trang (kiểm tra qua Playwright)
+- Regression: `/`, `/products`, `/products/nu-vetiver`, `/products/nu-tram`, `/products/nu-thao-moc`, `/products/hong-treo-gio`, `/products/khoai-deo-quang-binh`, `/about`, `/contact`, `/video` đều trả 200 sau khi thêm CSS mới
+
+---
+
 ## [2.7.0] — 2026-07-22
 
 ### Thay đổi (Changed) — thiết kế lại module "Cài đặt" trong Admin Dashboard theo ảnh giao diện tham chiếu
