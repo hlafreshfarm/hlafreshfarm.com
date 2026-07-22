@@ -14,6 +14,43 @@ Tất cả các thay đổi đáng chú ý của dự án **HLA FreshFarm** đư
 
 ---
 
+## [2.5.9] — 2026-07-22
+
+### Thay đổi (Changed) — xây mới module "Báo cáo" trong Admin Dashboard theo ảnh giao diện tham chiếu
+
+- **Trang báo cáo (`/admin/bao-cao`, chỉ admin) xây mới hoàn toàn** theo bố cục/phong cách ảnh mockup người dùng cung cấp (toolbar chọn khoảng ngày + 4 nút lọc nhanh + nút "Xuất báo cáo", 6 thẻ KPI, biểu đồ doanh thu theo ngày + donut doanh thu theo danh mục, bảng sản phẩm bán chạy + donut phương thức thanh toán + biểu đồ cột khách hàng mới, panel "Tổng kết" 6 chỉ số) — tái dùng trực tiếp các pattern đã xây cho Đơn hàng/Sản phẩm/Kho hàng/Khách hàng (`admin-kpi-grid`, `admin-panel`, `admin-dash-row`, `category-donut-wrap`/`category-legend*`, `order-tabs`/`order-tab`, hàm `pct()`/`trendIcon()`)
+- **Thanh công cụ chọn khoảng ngày linh hoạt** — khác các module trước chỉ có kỳ cố định (hôm nay/tháng này): thêm ô chọn ngày tuỳ ý (`from`/`to`) **và** 4 nút lọc nhanh 7 ngày/30 ngày/3 tháng/12 tháng (`range=7/30/90/365`) trong cùng 1 toolbar, đúng như ảnh tham chiếu — hàm mới `resolveReportRange()` ưu tiên khoảng ngày tuỳ ý nếu có, ngược lại dùng lọc nhanh (mặc định 7 ngày)
+- **Thích ứng vì schema `products` không có trường giá vốn/cost basis** (chỉ có `price_original`/`price_sale`, đúng tình trạng đã ghi nhận từ module Kho hàng v2.5.7), khác ảnh tham chiếu có 2 chỉ số "Chi phí"/"Lợi nhuận ước tính" đòi hỏi giá vốn thật:
+  - **Không thêm migration/cột giá vốn mới** — quyết định dùng **hằng số tỷ suất lợi nhuận ước tính `ASSUMED_MARGIN_RATIO = 0.35`** (khai báo kèm chú thích tiếng Việt chi tiết trong `db-reports.ts` giải thích rõ đây là số ước lượng, không phải số liệu thật) để suy ra "Chi phí"/"Lợi nhuận ước tính" từ doanh thu thật — nhất quán với cách ảnh tham chiếu tự gọi chỉ số này là "ước tính", không bịa ra một tỷ suất "chính xác" giả
+  - Toàn bộ nơi hiển thị số liệu này (thẻ KPI, panel Tổng kết, CSV) đều **ghi rõ "(ước tính)"** để không gây hiểu nhầm là số liệu kế toán chính xác
+- **Thích ứng vì ảnh tham chiếu dùng danh mục rau củ giả** ("Rau ăn lá", "Trái cây"...) — donut "Doanh thu theo danh mục" xây mới hàm **doanh thu thật theo danh mục** (`getRevenueByCategoryRange()`, join `order_items`→`orders`→`products`→`categories`, lọc theo khoảng ngày ngay trong điều kiện JOIN để giữ lại danh mục có 0 doanh thu) dùng đúng **3 danh mục thật của HLA FreshFarm** (Nhang Thơm/Nụ Hương Thảo Mộc/Đặc Sản Quê) — khác hẳn hàm `getCategoryStats()` sẵn có (đếm số sản phẩm, không phải doanh thu) nên phải viết hàm mới, không tái dùng được
+- **Thích ứng vì ảnh tham chiếu dùng đơn vị "kg"** cho bảng sản phẩm bán chạy — HLA FreshFarm không bán theo kg (đơn vị thật là "hộp"/"túi", lưu trong cột `unit` dạng "500g/hộp") — thêm hàm `shortUnit()` tách phần đơn vị đóng gói thật từ chuỗi này để hiển thị đúng thực tế thay vì kg
+- **Thích ứng vì ảnh tham chiếu có chỉ số "Tỷ lệ hoàn đơn"** — schema đơn hàng hiện tại **không có trạng thái hoàn/trả hàng** (chỉ có `moi`/`dang_xu_ly`/`dang_giao`/`da_giao`/`huy`) — quyết định **không bịa ra dữ liệu hoàn đơn không tồn tại**, thay bằng chỉ số thật **"Tỷ lệ khách hàng quay lại"** (số khách có ≥2 đơn không bị hủy trong kỳ / tổng số khách có đơn trong kỳ, hàm mới `getRepeatCustomerRate()`) — vẫn đo lường sức khỏe kinh doanh nhưng dùng dữ liệu thật 100%, có chú thích rõ trong code đây là quyết định thay thế có chủ đích
+- **Hàm mới `pctInverse()`** — mở rộng cặp `pct()`/`trendIcon()` sẵn có cho các chỉ số mà **giảm mới là tốt** (Chi phí ước tính, Tỷ lệ hủy đơn): đảo ngược chiều mũi tên/màu so với `pct()` gốc (giảm → hiện mũi tên lên màu xanh, tăng → hiện mũi tên xuống màu đỏ) trong khi vẫn dùng chung ngôn ngữ hình ảnh đã có
+- **Tên phương thức thanh toán không có trong bảng `payment_methods`** (ví dụ đơn test dùng mã `momo` chưa từng được Admin tạo qua module Phương thức thanh toán) **không hiển thị mã thô** — thêm hàm `prettify()` viết hoa chữ đầu + bỏ gạch dưới làm phương án dự phòng hiển thị tên
+- Thêm mục menu **"Báo cáo"** vào sidebar Admin (`AdminLayout.tsx`, icon `fa-chart-line`, đặt giữa "Khách hàng" và "Thanh toán", chỉ hiện với vai trò admin vì đây là dữ liệu tài chính)
+
+### Thêm mới (Added)
+
+- **Data-access layer mới `src/lib/db-reports.ts`** (~13.2KB): hằng số `ASSUMED_MARGIN_RATIO`; `resolveReportRange()`/`previousRange()`/`formatDateVN()` (hỗ trợ cả lọc nhanh theo số ngày và khoảng ngày tuỳ ý); `getReportOverview()`, `getNewCustomersCount()`, `getRevenueSeriesRange()` (chuỗi doanh thu theo ngày cho biểu đồ đường), `getRevenueByCategoryRange()`, `getPaymentMethodBreakdownRange()` (kèm `prettify()`), `getNewCustomersSeriesRange()` (chuỗi khách mới theo ngày cho biểu đồ cột), `getBestSellersRange()`, `getCancelRate()`, `getRepeatCustomerRate()`, `estimateProfit()`, `reportToCsv()` (xuất CSV có BOM UTF-8, theo đúng khuôn các module trước)
+- **Trang mới `src/pages/admin/Reports.tsx`** (~24.4KB): toolbar (form chọn ngày + 4 tab lọc nhanh + nút xuất báo cáo), ghi chú khoảng ngày đang xem, 6 thẻ KPI (Doanh thu, Số đơn hàng, Khách hàng mới, Giá trị đơn TB, Sản phẩm đã bán, Lợi nhuận ước tính), hàng biểu đồ doanh thu theo ngày (Chart.js line) + donut doanh thu theo danh mục (kèm nhãn tổng ở giữa), hàng 3 cột (bảng sản phẩm bán chạy + donut phương thức thanh toán + biểu đồ cột khách hàng mới theo ngày), panel "Tổng kết" toàn chiều rộng (6 chỉ số, dùng `pct()`/`pctInverse()` đúng bản chất từng chỉ số) — 4 biểu đồ Chart.js dựng qua `dangerouslySetInnerHTML`, có bảo vệ `typeof Chart === 'undefined'`
+- **2 route mới trong `src/routes/admin.tsx`** (mục "Báo cáo (admin only)", middleware `requireAdmin`): `GET /admin/bao-cao` (query: `range` 7/30/90/365, hoặc `from`/`to` khoảng ngày tuỳ ý — trang báo cáo đầy đủ), `GET /admin/bao-cao/xuat-file` (xuất CSV toàn bộ số liệu báo cáo đang xem, giữ nguyên khoảng ngày/bộ lọc)
+- **CSS mới trong `admin.css`**: `.reports-toolbar`/`-date-form`/`-date-picker`/`-range-tabs`/`-range-tab`/`-export-btn`/`-range-note`, `.reports-kpi-grid` (6 cột), `.reports-chart-row` (1.5fr/1fr), `.reports-donut-wrap`/`-sm`/`-center`/`-center-value`, `.reports-category-legend`, `.reports-legend-amount`, `.reports-bullet-dot`, `.reports-row3` (3 cột 1.3fr/1fr/1fr), `.reports-summary-panel`/`-row` (6 cột)/`-item`/`-label`/`-value` — kèm responsive Tablet (≤1100px: KPI 3 cột, các hàng gộp về 1 cột, Tổng kết 3 cột) và Mobile (≤768px: toolbar xếp cột, tab lọc nhanh cuộn ngang, KPI 2 cột, Tổng kết 2 cột)
+
+### Đã kiểm tra (Verified)
+
+- `npm run build` — thành công, `dist/_worker.js` 384.46 kB (gzip 87.77 kB)
+- Đã phát hiện và sửa 2 lỗi trong lúc kiểm tra: (1) thiếu dấu `)` đóng route `/bao-cao/xuat-file` trong `admin.tsx` gây lỗi build `Expected ')' but found EOF`; (2) lỗi logic trong `resolveReportRange()` khiến `RANGE_DAYS['']` bị tra cứu sai khi `rangeKey` là chuỗi rỗng, gây `RangeError: Invalid time value` lúc chạy — đã sửa lại điều kiện ternary, kiểm tra lại xác nhận hết lỗi
+- Curl (đăng nhập admin): `GET /admin/bao-cao` mặc định (7 ngày) và với `?range=30/90/365` — tất cả HTTP 200, đúng 6 thẻ KPI, đúng donut danh mục thật (Nhang Thơm/Nụ Hương Thảo Mộc/Đặc Sản Quê, tỷ lệ 47.5%/44.6%/7.9%), đúng tên "Momo" đã được `prettify()` cho mã phương thức chưa từng cấu hình
+- Curl: `GET /admin/bao-cao?from=2026-07-15&to=2026-07-22` (khoảng ngày tuỳ ý) — HTTP 200, không có tab lọc nhanh nào ở trạng thái active (đúng hành vi)
+- Curl: `GET /admin/bao-cao/xuat-file` — trả CSV đúng UTF-8 BOM, tiêu đề/nội dung không dấu đúng quy ước, đúng số liệu doanh thu/danh mục/phương thức thanh toán
+- Regression: toàn bộ trang admin khác (`/admin`, `/admin/don-hang`, `/admin/san-pham`, `/admin/danh-muc`, `/admin/kho-hang`, `/admin/khach-hang`, `/admin/phuong-thuc-thanh-toan`) — vẫn đều HTTP 200, không có regression
+- Mục menu "Báo cáo" trên `AdminLayout.tsx` — hiển thị đúng icon `fa-chart-line`, có class `active` khi đang ở `/admin/bao-cao`
+- `PlaywrightConsoleCapture` — không phát sinh lỗi JS mới (chỉ có warning Tailwind CDN production đã biết từ trước)
+- `pm2 logs --nostream` — không có lỗi mới phát sinh
+
+---
+
 ## [2.5.8] — 2026-07-22
 
 ### Thay đổi (Changed) — xây mới module "Khách hàng" trong Admin Dashboard theo ảnh giao diện tham chiếu

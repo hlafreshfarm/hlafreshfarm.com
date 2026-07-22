@@ -94,6 +94,15 @@ Dự án bắt đầu là bản **viết lại full-stack** từ website tĩnh g
   - Nút **"+ Thêm khách hàng"** dẫn tới trang **tạo đơn hàng thủ công** (`/admin/don-hang/tao-moi`) kèm chú thích — vì hệ thống chưa có bảng khách hàng riêng, cách duy nhất để một SĐT mới trở thành "khách hàng" là có đơn hàng đầu tiên
   - **Trang hồ sơ khách hàng** (`/admin/khach-hang/:phone`): thông tin liên hệ, KPI tổng đơn/tổng chi tiêu/giá trị TB mỗi đơn/lần mua gần nhất, **toàn bộ danh sách "Đơn hàng gần đây"** của khách (mã đơn, số tiền, thanh toán, trạng thái, liên kết thẳng tới trang chi tiết đơn), và **mục "Ghi chú" nội bộ có thể chỉnh sửa** (lưu vào bảng `customer_notes` mới, chỉ hiển thị cho admin/staff, khách hàng không thấy)
   - **Xuất file CSV** để khai thác dữ liệu (mở được dấu tiếng Việt trong Excel nhờ UTF-8 BOM): xuất toàn bộ danh sách đã lọc (`/admin/khach-hang/xuat-file`) hoặc xuất riêng 1 khách hàng từ trang hồ sơ (`/admin/khach-hang/:phone/xuat-file`) — file gồm SĐT, tên, email, địa chỉ, phân loại, số đơn, số đơn hủy, tổng chi tiêu, số lượng sản phẩm đã mua, giá trị TB/đơn, ngày mua đầu/cuối
+- ✅ **Module Báo cáo** (`/admin/bao-cao`, chỉ admin — **v2.5.9**) — xây mới hoàn toàn theo ảnh giao diện tham chiếu, phong cách SaaS Admin Dashboard hiện đại, đồng nhất thương hiệu HLA FreshFarm:
+  - **Thanh công cụ chọn khoảng ngày linh hoạt**: ô chọn ngày tuỳ ý (`from`/`to`) **hoặc** 4 nút lọc nhanh **7 ngày / 30 ngày / 3 tháng / 12 tháng**, cùng nút **"Xuất báo cáo"** (CSV, giữ nguyên khoảng ngày đang xem)
+  - **6 thẻ KPI kèm % thay đổi so với kỳ trước** (cùng số ngày, ngay trước kỳ đang xem): Doanh thu, Số đơn hàng, Khách hàng mới, Giá trị đơn TB, Sản phẩm đã bán, **Lợi nhuận ước tính**
+  - **Biểu đồ doanh thu theo ngày** (Chart.js line) và **donut Doanh thu theo danh mục** (3 danh mục thật của HLA FreshFarm, kèm nhãn tổng doanh thu ở tâm donut)
+  - **Bảng Sản phẩm bán chạy** (đơn vị thật hộp/túi, không dùng "kg" giả), **donut Phương thức thanh toán** (tự viết hoa tên cho mã phương thức chưa được Admin cấu hình tên riêng), **biểu đồ cột Khách hàng mới theo ngày**
+  - **Panel "Tổng kết"** toàn chiều rộng — 6 chỉ số kèm % so với kỳ trước, trong đó **Chi phí ước tính** và **Tỷ lệ hủy đơn** dùng chiều mũi tên đảo ngược (giảm = tốt = mũi tên xanh) để phản ánh đúng bản chất chỉ số
+  - **Thích ứng vì `products` không có trường giá vốn thật**: "Chi phí"/"Lợi nhuận ước tính" suy ra từ doanh thu bằng **hằng số tỷ suất lợi nhuận ước tính 35%** (không thêm cột/migration giá vốn giả), luôn ghi rõ nhãn "(ước tính)" trên UI và CSV
+  - **Thích ứng vì schema không có trạng thái hoàn/trả hàng**: thay chỉ số "Tỷ lệ hoàn đơn" (ảnh mẫu) bằng chỉ số thật **"Tỷ lệ khách hàng quay lại"** (khách có ≥2 đơn không hủy trong kỳ / tổng khách có đơn trong kỳ) — không bịa dữ liệu hoàn đơn không tồn tại
+  - Mục menu **"Báo cáo"** được thêm vào sidebar Admin (`AdminLayout.tsx`, icon `fa-chart-line`, đặt giữa "Khách hàng" và "Thanh toán", chỉ hiện với vai trò admin)
 - ✅ Mỗi nhân viên có **tài khoản riêng** (bảng `admin_users`, không dùng tài khoản chung)
 - ✅ **Quản lý nhân viên** (`/admin/nhan-vien`, chỉ admin): thêm/sửa/khoá-mở/xoá tài khoản admin & nhân viên ngay trên UI (không cần chạy lệnh SQL thủ công nữa)
   - Đổi mật khẩu cho tài khoản khác (để trống = giữ mật khẩu cũ)
@@ -185,6 +194,8 @@ Dự án bắt đầu là bản **viết lại full-stack** từ website tĩnh g
 | `/admin/khach-hang/:phone` | GET | admin, staff | Hồ sơ chi tiết 1 khách hàng + "Đơn hàng gần đây" + mục "Ghi chú" nội bộ — v2.5.8 |
 | `/admin/khach-hang/:phone/ghi-chu` | POST | admin, staff | Lưu/cập nhật ghi chú nội bộ về khách hàng (bảng `customer_notes`) — mới, v2.5.8 |
 | `/admin/khach-hang/:phone/xuat-file` | GET | admin, staff | Xuất CSV riêng 1 khách hàng |
+| `/admin/bao-cao` | GET | **admin only** | Trang Báo cáo — 6 KPI, biểu đồ doanh thu/danh mục/phương thức thanh toán/khách hàng mới, panel Tổng kết (query: `range` 7/30/90/365, hoặc `from`/`to` khoảng ngày tuỳ ý) — v2.5.9 |
+| `/admin/bao-cao/xuat-file` | GET | **admin only** | Xuất CSV toàn bộ số liệu báo cáo đang xem (giữ nguyên khoảng ngày) — v2.5.9 |
 | `/admin/nhan-vien` | GET | **admin only** | Danh sách tài khoản quản trị/nhân viên |
 | `/admin/nhan-vien/them` | GET/POST | **admin only** | Thêm tài khoản mới |
 | `/admin/nhan-vien/:id/sua` | GET/POST | **admin only** | Sửa tài khoản (họ tên, vai trò, mật khẩu, trạng thái) |

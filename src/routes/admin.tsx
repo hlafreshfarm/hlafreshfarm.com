@@ -19,6 +19,7 @@ import { PaymentMethodFormPage } from '../pages/admin/PaymentMethodForm'
 import { InventoryPage } from '../pages/admin/Inventory'
 import { InventoryFormPage } from '../pages/admin/InventoryForm'
 import { InventoryTransactionsPage } from '../pages/admin/InventoryTransactions'
+import { ReportsPage } from '../pages/admin/Reports'
 import {
   listOrders,
   listOrdersByPhone,
@@ -122,6 +123,21 @@ import {
   transactionsToCsv,
   type StockTxnType
 } from '../lib/db-inventory'
+import {
+  resolveReportRange,
+  previousRange,
+  getReportOverview,
+  getNewCustomersCount,
+  getRevenueSeriesRange,
+  getRevenueByCategoryRange,
+  getPaymentMethodBreakdownRange,
+  getNewCustomersSeriesRange,
+  getBestSellersRange,
+  getCancelRate,
+  getRepeatCustomerRate,
+  estimateProfit,
+  reportToCsv
+} from '../lib/db-reports'
 
 export const adminRoutes = new Hono<{ Bindings: Bindings; Variables: Variables }>()
 
@@ -1372,3 +1388,106 @@ function parsePaymentMethodEditForm(body: Record<string, any>) {
   if (!code) throw new Error('Thiếu mã phương thức thanh toán')
   return { ...common, code }
 }
+
+// ==================== Báo cáo (/admin/bao-cao) ====================
+
+/** Tải toàn bộ dữ liệu báo cáo cho 1 khoảng ngày (dùng chung cho trang xem + xuất CSV) */
+async function loadReportData(db: D1Database, range: ReturnType<typeof resolveReportRange>) {
+  const prev = previousRange(range)
+  const [
+    overview,
+    prevOverview,
+    newCustomers,
+    prevNewCustomers,
+    revenueSeries,
+    categoryStats,
+    bestSellers,
+    paymentStats,
+    newCustomersSeries,
+    cancelInfo,
+    prevCancelInfo,
+    repeatInfo,
+    prevRepeatInfo
+  ] = await Promise.all([
+    getReportOverview(db, range.from, range.to),
+    getReportOverview(db, prev.from, prev.to),
+    getNewCustomersCount(db, range.from, range.to),
+    getNewCustomersCount(db, prev.from, prev.to),
+    getRevenueSeriesRange(db, range.from, range.to),
+    getRevenueByCategoryRange(db, range.from, range.to),
+    getBestSellersRange(db, range.from, range.to, 5),
+    getPaymentMethodBreakdownRange(db, range.from, range.to),
+    getNewCustomersSeriesRange(db, range.from, range.to),
+    getCancelRate(db, range.from, range.to),
+    getCancelRate(db, prev.from, prev.to),
+    getRepeatCustomerRate(db, range.from, range.to),
+    getRepeatCustomerRate(db, prev.from, prev.to)
+  ])
+
+  const { profit: estimatedProfit, cost: estimatedCost } = estimateProfit(overview.totalRevenue)
+  const { profit: prevEstimatedProfit, cost: prevEstimatedCost } = estimateProfit(prevOverview.totalRevenue)
+
+  return {
+    overview,
+    prevOverview,
+    newCustomers,
+    prevNewCustomers,
+    revenueSeries,
+    categoryStats,
+    bestSellers,
+    paymentStats,
+    newCustomersSeries,
+    estimatedProfit,
+    estimatedCost,
+    prevEstimatedProfit,
+    prevEstimatedCost,
+    cancelRate: cancelInfo.rate,
+    prevCancelRate: prevCancelInfo.rate,
+    repeatRate: repeatInfo.rate,
+    prevRepeatRate: prevRepeatInfo.rate
+  }
+}
+
+adminRoutes.get('/bao-cao', requireAdmin, async (c) => {
+  const db = c.env.DB
+  const user = c.get('user')!
+  const range = resolveReportRange(
+    String(c.req.query('range') || ''),
+    String(c.req.query('from') || ''),
+    String(c.req.query('to') || '')
+  )
+  const data = await loadReportData(db, range)
+
+  return c.html(<ReportsPage user={user} range={range} {...data} />)
+})
+
+adminRoutes.get('/bao-cao/xuat-file', requireAdmin, async (c) => {
+  const db = c.env.DB
+  const range = resolveReportRange(
+    String(c.req.query('range') || ''),
+    String(c.req.query('from') || ''),
+    String(c.req.query('to') || '')
+  )
+  const data = await loadReportData(db, range)
+
+  const csv = reportToCsv({
+    from: range.from,
+    to: range.to,
+    overview: data.overview,
+    newCustomers: data.newCustomers,
+    estimatedProfit: data.estimatedProfit,
+    estimatedCost: data.estimatedCost,
+    categoryStats: data.categoryStats,
+    bestSellers: data.bestSellers,
+    paymentStats: data.paymentStats,
+    cancelRate: data.cancelRate,
+    repeatRate: data.repeatRate
+  })
+  const dateStr = new Date().toISOString().slice(0, 10)
+  return new Response(csv, {
+    headers: {
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': `attachment; filename="bao-cao-hlafreshfarm-${range.from}-${range.to}-${dateStr}.csv"`
+    }
+  })
+})
