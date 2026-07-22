@@ -5,6 +5,8 @@ export interface Category {
   id: number
   slug: string
   name: string
+  description: string | null
+  is_active: number
   sort_order: number
 }
 
@@ -49,19 +51,28 @@ export function formatPrice(value: number): string {
   return value.toLocaleString('vi-VN') + 'đ'
 }
 
-/** Lấy tất cả danh mục, sắp theo sort_order */
+/** Lấy tất cả danh mục (kể cả đang ẩn), sắp theo sort_order — dùng cho dropdown chọn danh mục trong form sản phẩm */
 export async function listCategories(db: D1Database): Promise<Category[]> {
   const { results } = await db.prepare(`SELECT * FROM categories ORDER BY sort_order ASC`).all<Category>()
   return results || []
 }
 
-/** Lấy sản phẩm đang hiển thị (is_active = 1), dùng cho trang public */
+/** Lấy các danh mục đang hiển thị (is_active = 1), dùng cho nút lọc danh mục ở trang public /products */
+export async function listActiveCategories(db: D1Database): Promise<Category[]> {
+  const { results } = await db
+    .prepare(`SELECT * FROM categories WHERE is_active = 1 ORDER BY sort_order ASC`)
+    .all<Category>()
+  return results || []
+}
+
+/** Lấy sản phẩm đang hiển thị (is_active = 1), dùng cho trang public.
+ *  Ẩn cả sản phẩm thuộc danh mục đang bị ẩn (c.is_active = 0), dù sản phẩm đó tự nó vẫn is_active = 1. */
 export async function listActiveProducts(db: D1Database): Promise<Product[]> {
   const { results } = await db
     .prepare(
       `SELECT p.*, c.slug as category_slug, c.name as category_name
        FROM products p JOIN categories c ON c.id = p.category_id
-       WHERE p.is_active = 1
+       WHERE p.is_active = 1 AND c.is_active = 1
        ORDER BY p.sort_order ASC`
     )
     .all<ProductRow>()
@@ -80,13 +91,13 @@ export async function listAllProducts(db: D1Database): Promise<Product[]> {
   return (results || []).map(parseFeatures)
 }
 
-/** Lấy 1 sản phẩm theo slug (chỉ sản phẩm đang hiển thị) */
+/** Lấy 1 sản phẩm theo slug (chỉ sản phẩm đang hiển thị, và danh mục của nó cũng phải đang hiển thị) */
 export async function getActiveProductBySlug(db: D1Database, slug: string): Promise<Product | null> {
   const row = await db
     .prepare(
       `SELECT p.*, c.slug as category_slug, c.name as category_name
        FROM products p JOIN categories c ON c.id = p.category_id
-       WHERE p.slug = ? AND p.is_active = 1`
+       WHERE p.slug = ? AND p.is_active = 1 AND c.is_active = 1`
     )
     .bind(slug)
     .first<ProductRow>()
@@ -525,4 +536,152 @@ export async function importProductsFromCsv(db: D1Database, csvText: string): Pr
     results.push({ sku, ok: true, message: 'Đã cập nhật giá / tồn kho' })
   }
   return results
+}
+
+// ==================== Module "Danh mục" — trang quản trị /admin/danh-muc ====================
+
+export interface CategoryWithCount extends Category {
+  /** Số sản phẩm thuộc danh mục này (kể cả sản phẩm đang ẩn) */
+  product_count: number
+}
+
+/** Danh sách đầy đủ danh mục kèm số sản phẩm — dùng cho bảng chính của trang quản trị /admin/danh-muc.
+ *  Hỗ trợ lọc theo trạng thái (hien/an) và tìm kiếm theo tên/mô tả. */
+export interface CategoryListFilters {
+  status?: 'hien' | 'an'
+  query?: string
+}
+
+export async function listCategoriesWithCounts(db: D1Database, filters: CategoryListFilters = {}): Promise<CategoryWithCount[]> {
+  const conditions: string[] = []
+  const binds: any[] = []
+
+  if (filters.status === 'hien') conditions.push('c.is_active = 1')
+  else if (filters.status === 'an') conditions.push('c.is_active = 0')
+
+  if (filters.query) {
+    conditions.push('(c.name LIKE ? OR c.description LIKE ?)')
+    const q = `%${filters.query}%`
+    binds.push(q, q)
+  }
+
+  const whereSql = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''
+
+  const { results } = await db
+    .prepare(
+      `SELECT c.*, COUNT(p.id) as product_count
+       FROM categories c LEFT JOIN products p ON p.category_id = c.id
+       ${whereSql}
+       GROUP BY c.id
+       ORDER BY c.sort_order ASC, c.id ASC`
+    )
+    .bind(...binds)
+    .all<CategoryWithCount>()
+  return results || []
+}
+
+export async function getCategoryById(db: D1Database, id: number): Promise<Category | null> {
+  return (await db.prepare(`SELECT * FROM categories WHERE id = ?`).bind(id).first<Category>()) || null
+}
+
+export async function getCategoryBySlug(db: D1Database, slug: string): Promise<Category | null> {
+  return (await db.prepare(`SELECT * FROM categories WHERE slug = ?`).bind(slug).first<Category>()) || null
+}
+
+/** Số sản phẩm hiện đang thuộc 1 danh mục — dùng để chặn ẩn/xóa danh mục còn sản phẩm */
+export async function countProductsInCategory(db: D1Database, categoryId: number): Promise<number> {
+  const row = await db
+    .prepare(`SELECT COUNT(*) as cnt FROM products WHERE category_id = ?`)
+    .bind(categoryId)
+    .first<{ cnt: number }>()
+  return row?.cnt || 0
+}
+
+export interface CategoriesSummary {
+  total: number
+  dangHienThi: number
+  an: number
+}
+
+/** Tổng hợp KPI cho thẻ "Tổng quan danh mục" — số liệu THẬT tính trực tiếp từ D1 tại thời điểm tải trang */
+export async function getCategoriesSummary(db: D1Database): Promise<CategoriesSummary> {
+  const row = await db
+    .prepare(
+      `SELECT
+         COUNT(*) as total,
+         SUM(CASE WHEN is_active = 1 THEN 1 ELSE 0 END) as dang_hien_thi,
+         SUM(CASE WHEN is_active = 0 THEN 1 ELSE 0 END) as an
+       FROM categories`
+    )
+    .first<{ total: number; dang_hien_thi: number; an: number }>()
+  return {
+    total: row?.total || 0,
+    dangHienThi: row?.dang_hien_thi || 0,
+    an: row?.an || 0
+  }
+}
+
+/** Top danh mục có nhiều sản phẩm nhất — dùng cho thẻ "Danh mục phổ biến" ở sidebar */
+export async function getPopularCategories(db: D1Database, limit = 5): Promise<CategoryWithCount[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT c.*, COUNT(p.id) as product_count
+       FROM categories c LEFT JOIN products p ON p.category_id = c.id
+       GROUP BY c.id
+       ORDER BY product_count DESC, c.sort_order ASC
+       LIMIT ?`
+    )
+    .bind(limit)
+    .all<CategoryWithCount>()
+  return results || []
+}
+
+export interface CategoryInput {
+  slug: string
+  name: string
+  description?: string
+  is_active?: boolean
+  sort_order?: number
+}
+
+export async function createCategory(db: D1Database, input: CategoryInput): Promise<number> {
+  const result = await db
+    .prepare(`INSERT INTO categories (slug, name, description, is_active, sort_order) VALUES (?, ?, ?, ?, ?)`)
+    .bind(input.slug, input.name, input.description || null, input.is_active === false ? 0 : 1, input.sort_order ?? 0)
+    .run()
+  return Number(result.meta.last_row_id)
+}
+
+export async function updateCategory(db: D1Database, id: number, input: CategoryInput): Promise<void> {
+  await db
+    .prepare(
+      `UPDATE categories SET slug = ?, name = ?, description = ?, is_active = ?, sort_order = ? WHERE id = ?`
+    )
+    .bind(input.slug, input.name, input.description || null, input.is_active === false ? 0 : 1, input.sort_order ?? 0, id)
+    .run()
+}
+
+export async function toggleCategoryActive(db: D1Database, id: number, isActive: boolean): Promise<void> {
+  await db.prepare(`UPDATE categories SET is_active = ? WHERE id = ?`).bind(isActive ? 1 : 0, id).run()
+}
+
+export async function deleteCategory(db: D1Database, id: number): Promise<void> {
+  await db.prepare(`DELETE FROM categories WHERE id = ?`).bind(id).run()
+}
+
+/** Sinh slug danh mục từ tên, dùng khi Admin thêm danh mục mới không tự nhập slug:
+ *  bỏ dấu tiếng Việt, chuyển thường, thay khoảng trắng bằng "-", chỉ giữ chữ/số/gạch ngang
+ *  (khác với slugifyCode() của Phương thức thanh toán vốn dùng "_" — danh mục theo đúng quy ước slug hiện có: nhang-thom, dac-san-que...) */
+export function slugifyCategorySlug(name: string): string {
+  const noDiacritics = name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/gi, 'd')
+  return noDiacritics
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9\s-]/g, '')
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-+|-+$/g, '')
 }

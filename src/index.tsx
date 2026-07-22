@@ -18,7 +18,7 @@ import { contactRoutes } from './routes/contact'
 import { authRoutes } from './routes/auth'
 import { adminRoutes } from './routes/admin'
 import { attachUser } from './middleware/auth'
-import { listActiveProducts, listCategories, getActiveProductBySlug, type Product } from './lib/db-products'
+import { listActiveProducts, listActiveCategories, getActiveProductBySlug, type Product } from './lib/db-products'
 import { listActivePaymentMethods, getPaymentMethodByCode, type PaymentMethod } from './lib/db-payment-methods'
 import type { NavProduct } from './components/Layout'
 import type { AdminUser } from './lib/auth'
@@ -64,12 +64,12 @@ app.get('/about', async (c) => {
 app.get('/products', async (c) => {
   const db = c.env.DB
   let products: Product[] = []
-  let categories: Awaited<ReturnType<typeof listCategories>> = []
+  let categories: Awaited<ReturnType<typeof listActiveCategories>> = []
   let paymentMethods: PaymentMethod[] = []
   if (db) {
     ;[products, categories, paymentMethods] = await Promise.all([
       listActiveProducts(db),
-      listCategories(db),
+      listActiveCategories(db),
       listActivePaymentMethods(db)
     ])
   }

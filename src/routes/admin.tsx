@@ -7,6 +7,8 @@ import { OrderDetailPage } from '../pages/admin/OrderDetail'
 import { OrderFormPage } from '../pages/admin/OrderForm'
 import { ProductsAdminPage } from '../pages/admin/ProductsAdmin'
 import { ProductFormPage } from '../pages/admin/ProductForm'
+import { CategoriesPage } from '../pages/admin/Categories'
+import { CategoryFormPage } from '../pages/admin/CategoryForm'
 import { StaffPage } from '../pages/admin/Staff'
 import { StaffFormPage } from '../pages/admin/StaffForm'
 import { SettingsPage } from '../pages/admin/Settings'
@@ -66,7 +68,18 @@ import {
   getCategoryStats,
   productsToCsv,
   importProductsFromCsv,
-  type ProductStatus
+  type ProductStatus,
+  listCategoriesWithCounts,
+  getCategoryById,
+  countProductsInCategory,
+  getCategoriesSummary,
+  getPopularCategories,
+  createCategory,
+  updateCategory,
+  toggleCategoryActive,
+  deleteCategory,
+  slugifyCategorySlug,
+  type CategoryListFilters
 } from '../lib/db-products'
 import {
   listStaffUsers,
@@ -590,6 +603,133 @@ adminRoutes.post('/san-pham/:id/xoa', requireAdmin, async (c) => {
   return c.redirect('/admin/san-pham')
 })
 
+// ==================== Danh mục (admin only) ====================
+
+/** Đọc & chuẩn hóa các query param lọc dùng cho trang danh sách danh mục */
+function parseCategoryFilters(c: any): CategoryListFilters {
+  const status = String(c.req.query('status') || '').trim()
+  return {
+    status: status === 'hien' || status === 'an' ? status : undefined,
+    query: String(c.req.query('q') || '').trim()
+  }
+}
+
+adminRoutes.get('/danh-muc', requireAdmin, async (c) => {
+  const db = c.env.DB
+  const user = c.get('user')!
+  const filters = parseCategoryFilters(c)
+
+  const [categories, popularCategories, summary] = await Promise.all([
+    listCategoriesWithCounts(db, filters),
+    getPopularCategories(db, 5),
+    getCategoriesSummary(db)
+  ])
+
+  return c.html(
+    <CategoriesPage
+      user={user}
+      categories={categories}
+      popularCategories={popularCategories}
+      summary={summary}
+      status={filters.status || ''}
+      query={filters.query || ''}
+    />
+  )
+})
+
+adminRoutes.get('/danh-muc/them', requireAdmin, async (c) => {
+  const user = c.get('user')!
+  return c.html(<CategoryFormPage user={user} />)
+})
+
+adminRoutes.post('/danh-muc/them', requireAdmin, async (c) => {
+  const db = c.env.DB
+  const user = c.get('user')!
+  const body = await c.req.parseBody()
+
+  try {
+    const input = await parseNewCategoryForm(db, body)
+    await createCategory(db, input)
+    return c.redirect('/admin/danh-muc')
+  } catch (err: any) {
+    return c.html(<CategoryFormPage user={user} error={err?.message || 'Có lỗi xảy ra khi tạo danh mục.'} />)
+  }
+})
+
+adminRoutes.get('/danh-muc/:id/sua', requireAdmin, async (c) => {
+  const db = c.env.DB
+  const user = c.get('user')!
+  const id = Number(c.req.param('id'))
+  const [category, productCount] = await Promise.all([getCategoryById(db, id), countProductsInCategory(db, id)])
+  if (!category) return c.text('Không tìm thấy danh mục', 404)
+  return c.html(<CategoryFormPage user={user} category={category} productCount={productCount} />)
+})
+
+adminRoutes.post('/danh-muc/:id/sua', requireAdmin, async (c) => {
+  const db = c.env.DB
+  const user = c.get('user')!
+  const id = Number(c.req.param('id'))
+  const body = await c.req.parseBody()
+
+  try {
+    const input = await parseCategoryEditForm(db, id, body)
+    await updateCategory(db, id, input)
+    return c.redirect('/admin/danh-muc')
+  } catch (err: any) {
+    const [category, productCount] = await Promise.all([getCategoryById(db, id), countProductsInCategory(db, id)])
+    return c.html(
+      <CategoryFormPage
+        user={user}
+        category={category}
+        productCount={productCount}
+        error={err?.message || 'Có lỗi xảy ra khi lưu danh mục.'}
+      />
+    )
+  }
+})
+
+adminRoutes.post('/danh-muc/:id/an-hien', requireAdmin, async (c) => {
+  const db = c.env.DB
+  const id = Number(c.req.param('id'))
+  const category = await getCategoryById(db, id)
+  if (!category) return c.text('Không tìm thấy danh mục', 404)
+
+  await toggleCategoryActive(db, id, !category.is_active)
+  return c.redirect('/admin/danh-muc')
+})
+
+adminRoutes.post('/danh-muc/:id/xoa', requireAdmin, async (c) => {
+  const db = c.env.DB
+  const id = Number(c.req.param('id'))
+  const category = await getCategoryById(db, id)
+  if (!category) return c.text('Không tìm thấy danh mục', 404)
+
+  // Chặn xóa danh mục còn sản phẩm — products.category_id không có ON DELETE CASCADE
+  const productCount = await countProductsInCategory(db, id)
+  if (productCount > 0) {
+    const [categories, popularCategories, summary] = await Promise.all([
+      listCategoriesWithCounts(db, {}),
+      getPopularCategories(db, 5),
+      getCategoriesSummary(db)
+    ])
+    const user = c.get('user')!
+    return c.html(
+      <CategoriesPage
+        user={user}
+        categories={categories}
+        popularCategories={popularCategories}
+        summary={summary}
+        status=""
+        query=""
+        error={`Không thể xóa danh mục "${category.name}" vì vẫn còn ${productCount} sản phẩm. Vui lòng chuyển hoặc xóa các sản phẩm này trước.`}
+      />
+    )
+  }
+
+  await deleteCategory(db, id)
+  return c.redirect('/admin/danh-muc')
+})
+
 // ==================== Phương thức thanh toán (admin only) ====================
 adminRoutes.get('/phuong-thuc-thanh-toan', requireAdmin, async (c) => {
   const db = c.env.DB
@@ -973,6 +1113,45 @@ function parseProductForm(body: Record<string, any>) {
     stock_quantity: body.stock_quantity !== undefined && body.stock_quantity !== '' ? Number(body.stock_quantity) : undefined,
     stock_min: body.stock_min !== undefined && body.stock_min !== '' ? Number(body.stock_min) : undefined
   }
+}
+
+/** Chuẩn hóa các trường chung của form Danh mục (Thêm/Sửa đều dùng phần này) */
+function parseCategoryFieldsCommon(body: Record<string, any>) {
+  const name = String(body.name || '').trim()
+  if (!name) throw new Error('Vui lòng nhập tên danh mục')
+
+  return {
+    name,
+    description: String(body.description || '').trim() || undefined,
+    is_active: body.is_active === 'on' || body.is_active === 'true',
+    sort_order: body.sort_order !== undefined && body.sort_order !== '' ? Number(body.sort_order) : 0
+  }
+}
+
+/** Form Thêm mới: cần sinh/kiểm tra slug (mã định danh duy nhất, dùng trong URL lọc trang public /products) */
+async function parseNewCategoryForm(db: D1Database, body: Record<string, any>) {
+  const common = parseCategoryFieldsCommon(body)
+  let slug = String(body.slug || '').trim()
+  if (!slug) slug = slugifyCategorySlug(common.name)
+  if (!slug) throw new Error('Không thể tạo slug từ tên danh mục, vui lòng nhập slug thủ công')
+
+  const existing = await db.prepare(`SELECT id FROM categories WHERE slug = ?`).bind(slug).first()
+  if (existing) throw new Error(`Slug "${slug}" đã được sử dụng, vui lòng chọn tên khác hoặc nhập slug khác`)
+
+  return { ...common, slug }
+}
+
+/** Form Sửa: cho phép đổi slug nhưng phải kiểm tra trùng với danh mục khác (loại trừ chính nó) */
+async function parseCategoryEditForm(db: D1Database, id: number, body: Record<string, any>) {
+  const common = parseCategoryFieldsCommon(body)
+  let slug = String(body.slug || '').trim()
+  if (!slug) slug = slugifyCategorySlug(common.name)
+  if (!slug) throw new Error('Không thể tạo slug từ tên danh mục, vui lòng nhập slug thủ công')
+
+  const existing = await db.prepare(`SELECT id FROM categories WHERE slug = ? AND id != ?`).bind(slug, id).first()
+  if (existing) throw new Error(`Slug "${slug}" đã được sử dụng bởi danh mục khác, vui lòng chọn slug khác`)
+
+  return { ...common, slug }
 }
 
 /** Chuẩn hóa các trường chung của form Phương thức thanh toán (Thêm/Sửa đều dùng phần này) */

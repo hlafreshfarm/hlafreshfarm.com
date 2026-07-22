@@ -14,6 +14,50 @@ Tất cả các thay đổi đáng chú ý của dự án **HLA FreshFarm** đư
 
 ---
 
+## [2.5.6] — 2026-07-21
+
+### Thay đổi (Changed) — xây dựng mới module "Danh mục" trong Admin Dashboard theo ảnh giao diện tham chiếu
+- **Trang danh sách (`/admin/danh-muc`) xây mới hoàn toàn** theo bố cục/phong cách ảnh mockup người dùng cung cấp (dạng SaaS Admin Dashboard hiện đại), đồng nhất với thương hiệu HLA FreshFarm, tái dùng trực tiếp các pattern đã xây cho module Đơn hàng/Thanh toán (`admin-panel`, `admin-table`, `admin-filter-bar`, `status-pill`, `orders-main-grid`/`orders-sidebar`, `admin-side-card`, `order-actions`/`order-action-btn`):
+  - **Page header riêng** (mới, class `.admin-page-header`): tiêu đề "Quản lý danh mục" + phụ đề "Tạo, chỉnh sửa và quản lý các danh mục sản phẩm" + nút xanh **"+ Thêm danh mục"** góc phải
+  - **Thanh lọc trong thẻ bảng**: ô chọn trạng thái ("Tất cả trạng thái"/"Đang hiển thị"/"Ẩn") bên trái, ô tìm kiếm tên danh mục bên phải
+  - **Bảng đúng 5 cột theo mẫu**: Danh mục (icon tròn màu + tên + slug), Mô tả, Số sản phẩm, Trạng thái (badge "Đang hiển thị"/"Ẩn"), Thao tác (nút sửa/ẩn-hiện/xoá dạng icon)
+  - **Icon danh mục có màu theo bảng màu 10 màu tuần hoàn** (`.category-icon-badge.color-0`…`.color-9`, cycling theo vị trí dòng trong bảng), tái dùng ánh xạ `CATEGORY_ICON` (slug → icon FontAwesome) đã có ở `Products.tsx`, mở rộng thêm cho admin; danh mục không có icon ánh xạ sẵn (ví dụ danh mục tự tạo mới) dùng icon mặc định `fa-tag`
+  - **Chân trang phân trang được đơn giản hoá có chủ đích**: vì số danh mục thật của HLA FreshFarm luôn nhỏ (hiện tại 3–4, không như 10 danh mục giả trong ảnh mẫu), không xây dựng logic phân trang nhiều trang đầy đủ như `ProductsAdmin.tsx` — chỉ hiển thị dòng tĩnh một trang duy nhất "Hiển thị 1-N của N danh mục" kèm nút điều hướng bị disable và ô "N/trang" cố định, đúng quy mô dữ liệu thực tế
+  - **Sidebar phải 3 thẻ đúng bố cục mẫu**: **"Tổng quan danh mục"** (icon + số tổng lớn + 2 dòng phụ Đang hiển thị/Ẩn có chấm màu, số liệu thật từ D1), **"Danh mục phổ biến"** (danh sách top danh mục theo số sản phẩm giảm dần + nút "Xem tất cả"), **"Ghi chú"** (thẻ hướng dẫn)
+  - **Nội dung thẻ "Ghi chú" được viết lại khác ảnh mẫu gốc**: ảnh tham chiếu mô tả tính năng kéo-thả sắp xếp danh mục, nhưng codebase hiện tại **chưa triển khai drag-and-drop** ở đâu cả — quyết định thiết kế: đổi nội dung ghi chú sang hướng dẫn dùng trường số **"Thứ tự hiển thị"** (`sort_order`) có sẵn trong form Thêm/Sửa để sắp xếp thay vì tuyên bố sai về một tính năng chưa có
+- **Nguyên tắc "không dùng dữ liệu giả" tiếp tục được ưu tiên hơn việc bám số liệu/danh mục trong ảnh mẫu**: chỉ hiển thị **3 danh mục thật** của HLA FreshFarm (Nhang Thơm, Nụ Hương Thảo Mộc, Đặc Sản Quê, tổng 6 sản phẩm) — không dùng 10 danh mục rau củ/tạp hoá giả trong ảnh tham khảo — đúng yêu cầu "Không sử dụng dữ liệu giả quá xa với ngành hàng của HLA FreshFarm"
+- **Thêm mục menu "Danh mục" vào `AdminLayout.tsx`** (`{ href: '/admin/danh-muc', icon: 'fa-sitemap', label: 'Danh mục' }`, đặt giữa "Sản phẩm" và "Khách hàng") — **khác với tiền lệ ở v2.5.5** (không thêm các mục chỉ có trong ảnh mẫu như Kho hàng/Báo cáo/Khuyến mãi/Đánh giá) vì "Danh mục" chính là module đang được xây dựng trong phiên bản này, không phải mục ngoài phạm vi
+
+### Thêm mới (Added)
+- **Migration `migrations/0008_category_management.sql`**: thêm 2 cột mới vào bảng `categories` — `description TEXT` (mô tả danh mục) và `is_active INTEGER NOT NULL DEFAULT 1` (trạng thái hiển thị) — kèm seed mô tả tiếng Việt thật cho 3 danh mục hiện có (Nhang Thơm, Nụ Hương Thảo Mộc, Đặc Sản Quê); đã áp dụng vào D1 local (`wrangler d1 migrations apply ... --local`)
+- **Module CRUD danh mục hoàn chỉnh trong `src/lib/db-products.ts`** (mở rộng interface `Category` thêm `description`/`is_active`, phần code mới đặt cuối file dưới tiêu đề "Module Danh mục"): `listActiveCategories()` (chỉ lấy danh mục `is_active=1`, dùng cho trang công khai), `CategoryWithCount` (mở rộng `Category` + `product_count`), `listCategoriesWithCounts()` (LEFT JOIN + GROUP BY sản phẩm, hỗ trợ lọc `status`/`query`), `getCategoryById()`, `getCategoryBySlug()`, `countProductsInCategory()` (hàm kiểm tra dùng cho bảo vệ xoá), `CategoriesSummary` + `getCategoriesSummary()` (tổng/đang hiển thị/ẩn), `getPopularCategories()` (top danh mục theo số sản phẩm), `CategoryInput`, `createCategory()`, `updateCategory()`, `toggleCategoryActive()`, `deleteCategory()`, `slugifyCategorySlug()` (sinh slug dạng gạch-ngang, khác `slugifyCode()` dạng gạch-dưới của module Phương thức thanh toán, để khớp đúng quy ước slug danh mục hiện có như `nhang-thom`, `dac-san-que`)
+- **6 route mới trong `src/routes/admin.tsx`** dưới mục "Danh mục (admin only)": `GET /admin/danh-muc` (danh sách + lọc + tổng quan + danh mục phổ biến), `GET`/`POST /admin/danh-muc/them` (form thêm + xử lý tạo mới, tự sinh slug qua `slugifyCategorySlug()` nếu để trống, kiểm tra trùng slug), `GET`/`POST /admin/danh-muc/:id/sua` (form sửa + xử lý cập nhật, kiểm tra trùng slug loại trừ chính danh mục đang sửa), `POST /admin/danh-muc/:id/an-hien` (bật/tắt hiển thị), `POST /admin/danh-muc/:id/xoa` (xoá có bảo vệ — xem mục "Thay đổi hành vi" dưới đây)
+- **File mới**: `src/pages/admin/Categories.tsx` (trang danh sách, ~9.5KB), `src/pages/admin/CategoryForm.tsx` (form thêm/sửa, ~4.2KB, cấu trúc dựa theo `PaymentMethodForm.tsx`: tên, slug, thứ tự hiển thị, mô tả, checkbox hiển thị/ẩn — kèm banner cảnh báo khi sửa danh mục đang có sản phẩm, giải thích việc ẩn sẽ ẩn theo cả sản phẩm và xoá sẽ bị chặn)
+- **CSS mới trong `admin.css`**: `.admin-page-header*` (tiêu đề trang + nút hành động, tái dùng được cho các module khác sau này), `.category-icon-badge` + `.color-0`…`.color-9`, `.category-name-cell/-main/-slug`, `.category-desc-cell`, `.status-pill.category-status-hien/-an`, `.category-overview-card/-icon/-value/-label/-stats/-stat` (+ `.stat-active`/`.stat-hidden`), `.category-popular-row/-name/-count`, `.category-note-card/-icon` — kèm responsive đầy đủ cho Mobile (≤768px, thêm vào khối `@media` sẵn có: page header xếp cột, nút full-width, thẻ tổng quan wrap)
+
+### Thay đổi hành vi (Behavior change)
+- **Ẩn danh mục (`is_active=0`) nay lan truyền ẩn cả sản phẩm thuộc danh mục đó trên trang công khai**, dù sản phẩm bản thân vẫn `is_active=1`: hardening `listActiveProducts()` và `getActiveProductBySlug()` trong `db-products.ts` để JOIN thêm điều kiện `c.is_active = 1`; `src/index.tsx` đổi từ `listCategories()` sang `listActiveCategories()` cho route `/products` — kết quả: ẩn danh mục "Nhang Thơm" sẽ ẩn luôn cả nút lọc danh mục đó **và** sản phẩm bên trong khỏi trang `/products` công khai, không cần sửa `src/pages/Products.tsx` (đã nhận `categories` đã được lọc sẵn từ tầng route)
+- **Quy tắc bảo vệ xoá danh mục dựa trên số lượng sản phẩm** (khác quy tắc "danh mục cuối cùng đang hoạt động" của module Phương thức thanh toán ở v2.5): vì cột `products.category_id` là `NOT NULL REFERENCES categories(id)` **không có `ON DELETE CASCADE`**, route `POST /admin/danh-muc/:id/xoa` kiểm tra `countProductsInCategory(db, id) > 0` và **chặn xoá hẳn** (không phải chỉ chặn khi là danh mục cuối) kèm thông báo lỗi hiển thị lại ngay trên trang danh sách (không redirect) — nút xoá trên UI cũng được `disabled` sẵn khi `product_count > 0` để tránh người dùng bấm nhầm
+
+### Đã kiểm tra (Verified)
+- `npm run build` — thành công, `dist/_worker.js` 324.38 kB (gzip 75.45 kB)
+- Curl (đăng nhập admin): `GET /admin/danh-muc` — HTTP 200, hiển thị đúng 3 danh mục thật + đủ marker giao diện mới (page header, thanh lọc, bảng 5 cột, 3 thẻ sidebar)
+- Curl: `GET /admin/danh-muc/them` và `GET /admin/danh-muc/:id/sua` — HTTP 200, đủ trường form; trang sửa hiển thị đúng số sản phẩm liên quan
+- Curl: `POST /admin/danh-muc/them` (tạo danh mục test "Tinh Dầu Thiên Nhiên") — redirect 302, xuất hiện đúng trong danh sách
+- Curl: `POST /admin/danh-muc/1/xoa` (danh mục "Nhang Thơm" có 1 sản phẩm) — bị chặn đúng, hiển thị thông báo `Không thể xóa danh mục "Nhang Thơm" vì vẫn còn 1 sản phẩm...`
+- Curl: `POST /admin/danh-muc/:id/xoa` (danh mục test 0 sản phẩm) — xoá thành công, biến mất khỏi danh sách
+- Curl: `POST /admin/danh-muc/:id/an-hien` — đổi đúng trạng thái `is_active` trong D1 và badge trạng thái trên giao diện, khôi phục lại đúng trạng thái ban đầu sau kiểm tra
+- Curl: lọc `?status=an` và `?q=Nhang` trên `/admin/danh-muc` — trả đúng kết quả đã lọc khớp dữ liệu D1
+- Curl: `POST /admin/danh-muc/:id/sua` hợp lệ — redirect 302 thành công; sửa với slug trùng danh mục khác — bị chặn đúng với thông báo "đã được sử dụng bởi danh mục khác"
+- Curl: `GET /products` (trang công khai) — ẩn danh mục "Nhang Thơm" làm mất cả nút lọc danh mục **và** sản phẩm `data-category="nhang-thom"` khỏi trang; khôi phục hiển thị lại đưa cả hai trở lại
+- Curl: `ProductForm.tsx` (dropdown chọn danh mục khi thêm/sửa sản phẩm) — vẫn hiển thị đúng 3 danh mục, không bị ảnh hưởng bởi việc mở rộng interface `Category`
+- Regression: toàn bộ trang admin khác (`/admin`, `/admin/don-hang`, `/admin/san-pham`, `/admin/khach-hang`, `/admin/phuong-thuc-thanh-toan`, `/admin/nhan-vien`, `/admin/cai-dat`) và trang công khai (`/`, `/about`, `/products`, `/contact`) — vẫn đều HTTP 200, không có regression
+- Mục menu "Danh mục" trên `AdminLayout.tsx` — hiển thị đúng icon `fa-sitemap`, có class `active` khi đang ở `/admin/danh-muc`
+- Dữ liệu D1 được khôi phục sạch về trạng thái gốc (3 danh mục Nhang Thơm/Nụ Hương Thảo Mộc/Đặc Sản Quê, đều `is_active=1`) sau toàn bộ quá trình kiểm tra
+- `pm2 logs --nostream` — không có lỗi mới phát sinh (chỉ có warning Telegram Unauthorized đã biết từ trước, không liên quan module này)
+
+---
+
 ## [2.5.5] — 2026-07-21
 
 ### Thay đổi (Changed) — thiết kế lại toàn bộ module "Sản phẩm" trong Admin Dashboard theo ảnh giao diện tham chiếu

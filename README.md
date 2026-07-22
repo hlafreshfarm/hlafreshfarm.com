@@ -60,6 +60,14 @@ Dự án bắt đầu là bản **viết lại full-stack** từ website tĩnh g
   - **Sidebar phải 2 thẻ**: **"Bộ lọc"** (danh mục, trạng thái, khoảng giá, tìm kiếm), **"Thống kê danh mục"** — biểu đồ tròn (donut, Chart.js) + chú giải tỉ lệ % sản phẩm theo từng danh mục thật
   - **Nhập Excel/CSV** (`/admin/san-pham/nhap-file`) — cập nhật **giá gốc/giá bán/tồn kho/tồn kho tối thiểu** cho sản phẩm đã có sẵn, khớp theo **SKU**; dòng SKU không khớp bị báo lỗi rõ ràng, **không tạo sản phẩm mới** từ file nhập (tránh dữ liệu rác/thiếu trường bắt buộc như tên, danh mục, ảnh...)
   - **Xuất Excel/CSV** (`/admin/san-pham/xuat-file`, giữ nguyên bộ lọc, UTF-8 BOM cho Excel hiển thị đúng tiếng Việt)
+- ✅ **Module Danh mục** (`/admin/danh-muc`, chỉ admin — **v2.5.6**) — xây mới hoàn toàn theo ảnh giao diện tham chiếu, phong cách SaaS Admin Dashboard hiện đại, đồng nhất thương hiệu HLA FreshFarm:
+  - **Page header riêng** (tiêu đề + phụ đề + nút **"+ Thêm danh mục"**), **thanh lọc** (trạng thái Đang hiển thị/Ẩn, tìm kiếm tên danh mục)
+  - **Bảng 5 cột**: Danh mục (icon tròn màu theo bảng 10 màu tuần hoàn + tên + slug), Mô tả, Số sản phẩm, Trạng thái (badge Đang hiển thị/Ẩn), Thao tác (sửa/ẩn-hiện/xoá)
+  - **Sidebar phải 3 thẻ**: **"Tổng quan danh mục"** (tổng/đang hiển thị/ẩn, số liệu thật từ D1), **"Danh mục phổ biến"** (top danh mục theo số sản phẩm), **"Ghi chú"** (hướng dẫn dùng trường "Thứ tự hiển thị" để sắp xếp)
+  - Chỉ hiển thị **3 danh mục thật** của HLA FreshFarm (Nhang Thơm, Nụ Hương Thảo Mộc, Đặc Sản Quê) — không dùng 10 danh mục giả trong ảnh tham khảo; chân trang phân trang được đơn giản hoá (1 trang tĩnh) do quy mô dữ liệu thật luôn nhỏ
+  - **Bảo vệ xoá theo số lượng sản phẩm**: chặn xoá hẳn (không redirect, hiện lỗi ngay trên trang) nếu danh mục còn sản phẩm (`products.category_id` không có `ON DELETE CASCADE`); nút xoá trên UI cũng bị `disabled` sẵn khi còn sản phẩm
+  - **Ẩn danh mục lan truyền ẩn cả sản phẩm bên trong trên trang công khai `/products`** (dù sản phẩm bản thân vẫn đang bật) — cả nút lọc danh mục và sản phẩm thuộc danh mục bị ẩn đều biến mất khỏi trang cho khách xem
+  - Mục menu **"Danh mục"** được thêm vào sidebar Admin (`AdminLayout.tsx`, icon `fa-sitemap`, đặt giữa "Sản phẩm" và "Khách hàng")
 - ✅ **Module Phương thức thanh toán** (`/admin/phuong-thuc-thanh-toan`, chỉ admin — **v2.5.0**): quản lý toàn bộ phương thức thanh toán trực tiếp trên UI, thay cho việc hard-code cố định `COD`/`Chuyển khoản ngân hàng SHB` như trước
   - **Thêm/Sửa/Xoá** phương thức thanh toán: tên, mô tả, icon (Font Awesome), thứ tự hiển thị
   - **Bật/tắt hiển thị (ẩn/hiện)** từng phương thức bằng nút gạt (toggle switch) — phương thức bị ẩn vẫn giữ dữ liệu, chỉ không hiện trên form đặt hàng công khai nữa
@@ -141,6 +149,11 @@ Dự án bắt đầu là bản **viết lại full-stack** từ website tĩnh g
 | `/admin/san-pham/:id/sua` | GET/POST | **admin only** | Sửa sản phẩm |
 | `/admin/san-pham/:id/an-hien` | POST | **admin only** | Bật/tắt hiển thị sản phẩm |
 | `/admin/san-pham/:id/xoa` | POST | **admin only** | Xoá sản phẩm |
+| `/admin/danh-muc` | GET | **admin only** | Danh sách danh mục (query: `status` Đang hiển thị/Ẩn, `q` tìm kiếm tên) — v2.5.6 |
+| `/admin/danh-muc/them` | GET/POST | **admin only** | Thêm danh mục mới (tự sinh slug nếu để trống) — v2.5.6 |
+| `/admin/danh-muc/:id/sua` | GET/POST | **admin only** | Sửa danh mục (tên, slug, thứ tự hiển thị, mô tả, hiển thị/ẩn) — v2.5.6 |
+| `/admin/danh-muc/:id/an-hien` | POST | **admin only** | Bật/tắt hiển thị danh mục (lan truyền ẩn sản phẩm bên trong trên trang công khai) — v2.5.6 |
+| `/admin/danh-muc/:id/xoa` | POST | **admin only** | Xoá danh mục (chặn hẳn nếu còn sản phẩm bên trong) — v2.5.6 |
 | `/admin/phuong-thuc-thanh-toan` | GET | **admin only** | Danh sách phương thức thanh toán |
 | `/admin/phuong-thuc-thanh-toan/them` | GET/POST | **admin only** | Thêm phương thức thanh toán mới |
 | `/admin/phuong-thuc-thanh-toan/:id/sua` | GET/POST | **admin only** | Sửa phương thức (tên, mô tả, icon, thông tin ngân hàng, thứ tự) |
@@ -177,6 +190,9 @@ categories
 ├── id            INTEGER PK AUTOINCREMENT
 ├── name          TEXT NOT NULL          -- Nhang Thơm / Nụ Hương Thảo Mộc / Đặc Sản Quê
 ├── slug          TEXT UNIQUE NOT NULL
+├── description   TEXT                   -- mô tả danh mục (mới, v2.5.6, hiển thị ở /admin/danh-muc)
+├── is_active     INTEGER NOT NULL DEFAULT 1   -- bật/tắt hiển thị (mới, v2.5.6) — ẩn thì lan truyền ẩn cả sản phẩm bên trong trên trang công khai
+├── sort_order    INTEGER NOT NULL DEFAULT 0
 └── created_at    DATETIME DEFAULT CURRENT_TIMESTAMP
 
 products
@@ -268,7 +284,7 @@ payment_methods                           -- Phương thức thanh toán (mới,
 └── updated_at            DATETIME DEFAULT CURRENT_TIMESTAMP
 ```
 
-Migration files: [`migrations/0001_initial_schema.sql`](./migrations/0001_initial_schema.sql) (orders/order_items/contact_messages), [`migrations/0002_ecommerce_upgrade.sql`](./migrations/0002_ecommerce_upgrade.sql) (categories/products/admin_users/sessions + `payment_method` column), [`migrations/0003_seed_categories_products_admin.sql`](./migrations/0003_seed_categories_products_admin.sql) (dữ liệu mẫu: 3 danh mục, 6 sản phẩm, 1 tài khoản admin), [`migrations/0004_settings.sql`](./migrations/0004_settings.sql) (bảng `settings` + giá trị mặc định `notification_email='hlafreshfarm@gmail.com'`), [`migrations/0005_telegram_settings.sql`](./migrations/0005_telegram_settings.sql) (thêm 2 key `telegram_bot_token`, `telegram_chat_id`), [`migrations/0006_product_stock.sql`](./migrations/0006_product_stock.sql) (thêm cột `stock_quantity`, `stock_min` vào `products` + seed số liệu tồn kho minh hoạ cho 6 sản phẩm hiện có, phục vụ widget "Sản phẩm sắp hết hàng" trên Dashboard mới), [`migrations/0007_payment_methods.sql`](./migrations/0007_payment_methods.sql) (bảng `payment_methods` mới + seed 2 phương thức hiện có: `cod`, `bank_transfer` với thông tin ngân hàng SHB — **v2.5.0**)
+Migration files: [`migrations/0001_initial_schema.sql`](./migrations/0001_initial_schema.sql) (orders/order_items/contact_messages), [`migrations/0002_ecommerce_upgrade.sql`](./migrations/0002_ecommerce_upgrade.sql) (categories/products/admin_users/sessions + `payment_method` column), [`migrations/0003_seed_categories_products_admin.sql`](./migrations/0003_seed_categories_products_admin.sql) (dữ liệu mẫu: 3 danh mục, 6 sản phẩm, 1 tài khoản admin), [`migrations/0004_settings.sql`](./migrations/0004_settings.sql) (bảng `settings` + giá trị mặc định `notification_email='hlafreshfarm@gmail.com'`), [`migrations/0005_telegram_settings.sql`](./migrations/0005_telegram_settings.sql) (thêm 2 key `telegram_bot_token`, `telegram_chat_id`), [`migrations/0006_product_stock.sql`](./migrations/0006_product_stock.sql) (thêm cột `stock_quantity`, `stock_min` vào `products` + seed số liệu tồn kho minh hoạ cho 6 sản phẩm hiện có, phục vụ widget "Sản phẩm sắp hết hàng" trên Dashboard mới), [`migrations/0007_payment_methods.sql`](./migrations/0007_payment_methods.sql) (bảng `payment_methods` mới + seed 2 phương thức hiện có: `cod`, `bank_transfer` với thông tin ngân hàng SHB — **v2.5.0**), [`migrations/0008_category_management.sql`](./migrations/0008_category_management.sql) (thêm cột `description`, `is_active` vào `categories` + seed mô tả tiếng Việt thật cho 3 danh mục hiện có — **v2.5.6**)
 
 **Luồng dữ liệu khi khách đặt hàng:**
 
@@ -335,7 +351,8 @@ webapp/
 │   ├── 0004_settings.sql                   # settings (key-value) + notification_email mặc định
 │   ├── 0005_telegram_settings.sql          # thêm 2 key telegram_bot_token, telegram_chat_id
 │   ├── 0006_product_stock.sql              # thêm cột stock_quantity, stock_min vào products
-│   └── 0007_payment_methods.sql            # bảng payment_methods + seed cod/bank_transfer (v2.5.0)
+│   ├── 0007_payment_methods.sql            # bảng payment_methods + seed cod/bank_transfer (v2.5.0)
+│   └── 0008_category_management.sql        # thêm cột description, is_active vào categories + seed mô tả thật (v2.5.6)
 ├── public/static/
 │   ├── app.js                    # Cart, modal, form submit, payment method, rate-limit, mobile menu
 │   ├── styles.css                # CSS site công khai
@@ -347,7 +364,7 @@ webapp/
 │   │   └── auth.ts               # attachUser, requireAuth, requireAdmin
 │   ├── lib/
 │   │   ├── auth.ts               # hashPassword, verifyPassword, session CRUD, cookie helpers
-│   │   ├── db-products.ts        # Data access: categories/products (CRUD) + KPI tổng hợp, lọc/phân trang, thống kê danh mục, xuất/nhập CSV — v2.5.5
+│   │   ├── db-products.ts        # Data access: categories/products (CRUD) + KPI tổng hợp, lọc/phân trang, thống kê danh mục, xuất/nhập CSV — v2.5.5; module CRUD Danh mục (listCategoriesWithCounts, getCategoriesSummary, getPopularCategories, deleteCategory có bảo vệ...) — v2.5.6
 │   │   ├── db-orders.ts          # Data access: orders/order_items, dashboard aggregates, order status
 │   │   ├── db-staff.ts           # Data access: admin_users (CRUD tài khoản admin/nhân viên)
 │   │   ├── db-customers.ts       # Data access: khách hàng (suy ra từ orders theo SĐT), phân loại segment, xuất CSV
@@ -367,6 +384,7 @@ webapp/
 │   │       ├── Login.tsx / Dashboard.tsx
 │   │       ├── Orders.tsx / OrderDetail.tsx / OrderForm.tsx   # Module Đơn hàng — thiết kế lại v2.5.4
 │   │       ├── ProductsAdmin.tsx / ProductForm.tsx   # Module Sản phẩm — thiết kế lại v2.5.5
+│   │       ├── Categories.tsx / CategoryForm.tsx     # Module Danh mục — xây mới v2.5.6
 │   │       ├── Customers.tsx / CustomerDetail.tsx  # Danh sách + hồ sơ khách hàng, xuất CSV
 │   │       ├── Staff.tsx / StaffForm.tsx      # Quản lý tài khoản admin/nhân viên
 │   │       ├── Settings.tsx                   # Cài đặt thông báo đơn hàng (Resend email + Telegram Group)
@@ -486,7 +504,7 @@ npx wrangler d1 execute hlafreshfarm-production --local --command="INSERT INTO a
 - 💡 Có thể thêm rate-limit ở tầng server (hiện chỉ có ở client) để chống spam triệt để hơn
 - 💡 Có thể thêm ảnh sản phẩm dạng WebP responsive (`srcset`) để tối ưu tốc độ tải trên di động
 - 💡 Có thể thêm log lịch sử thay đổi trạng thái đơn hàng (ai đổi, khi nào)
-- ✅ Dashboard/Tổng quan đã được thiết kế lại chuyên nghiệp hơn (v2.4.1), Đơn hàng đã được thiết kế lại theo ảnh tham chiếu (v2.5.4) theo mockup tham khảo — **các trang quản trị còn lại (Sản phẩm, Nhân viên, Cài đặt) vẫn dùng giao diện cũ**, chưa được đồng bộ theo phong cách mới; nên làm tiếp ở phiên bản sau để toàn bộ admin panel nhất quán
+- ✅ Dashboard/Tổng quan (v2.4.1), Đơn hàng (v2.5.4), Sản phẩm (v2.5.5) và **Danh mục (v2.5.6, module mới)** đã được thiết kế lại theo ảnh mockup tham khảo — **các trang quản trị còn lại (Nhân viên, Cài đặt, Phương thức thanh toán, Khách hàng) vẫn dùng giao diện cũ**, chưa được đồng bộ theo phong cách mới; nên làm tiếp ở phiên bản sau để toàn bộ admin panel nhất quán
 - ✅ **Module Khách hàng đầy đủ đã hoàn thành (v2.4.2)**: danh sách + phân loại (VIP/Thân thiết/Mới/Không hoạt động) + tìm kiếm/lọc/sắp xếp + hồ sơ chi tiết (lịch sử đơn hàng) + xuất CSV — xem mục 2 và 3
   - ⚠️ **Hạn chế cần biết**: vì chưa có bảng `customers` riêng, khách hàng (ở cả module này và widget "Khách hàng mới" trên Dashboard) được suy ra từ **số điện thoại** trong `orders` — nếu 2 người dùng chung SĐT (hiếm) sẽ bị gộp làm 1 khách hàng; nếu khách đổi SĐT sẽ bị tính là khách mới; nếu sau này có tài khoản khách hàng thật nên chuyển sang đếm theo `customer_id`
   - 💡 Có thể mở rộng sau: cho khách tự tạo tài khoản (email/password) để có bảng `customers` chính thức, thêm ghi chú nội bộ (tag/note) cho từng khách, gửi email marketing/khuyến mại theo phân loại VIP
