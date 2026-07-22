@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import type { Bindings, Variables } from '../index'
 import { requireAuth, requireAdmin } from '../middleware/auth'
+import { getSessionCookie } from '../lib/auth'
 import { Dashboard } from '../pages/admin/Dashboard'
 import { OrdersPage } from '../pages/admin/Orders'
 import { OrderDetailPage } from '../pages/admin/OrderDetail'
@@ -11,7 +12,7 @@ import { CategoriesPage } from '../pages/admin/Categories'
 import { CategoryFormPage } from '../pages/admin/CategoryForm'
 import { StaffPage } from '../pages/admin/Staff'
 import { StaffFormPage } from '../pages/admin/StaffForm'
-import { SettingsPage } from '../pages/admin/Settings'
+import { SettingsPage, ChangePasswordPage, SessionsPage } from '../pages/admin/Settings'
 import { CustomersPage } from '../pages/admin/Customers'
 import { CustomerDetailPage } from '../pages/admin/CustomerDetail'
 import { PaymentMethodsPage } from '../pages/admin/PaymentMethods'
@@ -98,9 +99,11 @@ import {
   createStaffUser,
   updateStaffUser,
   toggleStaffActive,
-  deleteStaffUser
+  deleteStaffUser,
+  changeOwnPassword
 } from '../lib/db-staff'
-import { getSettings, setSetting } from '../lib/db-settings'
+import { getSettings, setSetting, setSettings } from '../lib/db-settings'
+import type { SettingsTab, ActivityItem } from '../pages/admin/Settings'
 import { sendOrderNotificationEmail, sendTelegramTestMessage } from '../lib/notify'
 import {
   listAllPaymentMethods,
@@ -123,6 +126,8 @@ import {
   createStockTransaction,
   inventoryToCsv,
   transactionsToCsv,
+  STOCK_TXN_LABELS,
+  STOCK_TXN_ICONS,
   type StockTxnType
 } from '../lib/db-inventory'
 import {
@@ -1317,14 +1322,189 @@ adminRoutes.post('/nhan-vien/:id/xoa', requireAdmin, async (c) => {
   return c.redirect('/admin/nhan-vien')
 })
 
-// ==================== Cài đặt thông báo email (chỉ admin) ====================
+// ==================== Cài đặt (module nhiều tab, xây lại theo ảnh tham chiếu ở v2.7.0) ====================
+// Tab hiện tại chọn qua query ?tab=... (mặc định "thong-tin-chung"), giữ nguyên toàn bộ route POST
+// cũ (/cai-dat, /cai-dat/gui-test, /cai-dat/telegram, /cai-dat/telegram/gui-test) từ v2.1 cho tab
+// "Email & Thông báo" để không phá vỡ liên kết cũ.
+const VALID_TABS: SettingsTab[] = ['thong-tin-chung', 'cua-hang', 'thanh-toan', 'van-chuyen', 'email-thong-bao', 'phan-quyen', 'nhat-ky']
+
+function resolveTab(raw: string | undefined): SettingsTab {
+  return (VALID_TABS as string[]).includes(raw || '') ? (raw as SettingsTab) : 'thong-tin-chung'
+}
+
+/** Nạp dữ liệu phụ theo tab đang xem (staffList cho Phân quyền, activity cho Nhật ký) — tránh query dư cho các tab không cần */
+async function loadTabExtras(db: D1Database, tab: SettingsTab) {
+  if (tab === 'phan-quyen') {
+    return { staffList: await listStaffUsers(db) }
+  }
+  if (tab === 'nhat-ky') {
+    const [recentOrders, recentTxns] = await Promise.all([listOrders(db, 8), listRecentTransactions(db, 8)])
+    const activity: ActivityItem[] = [
+      ...recentOrders.map((o) => ({
+        type: 'order' as const,
+        icon: 'fa-receipt',
+        iconClass: 'txn-nhap',
+        text: `Đơn hàng mới ${o.order_code} — ${o.customer_name} (${o.total_amount.toLocaleString('vi-VN')}đ)`,
+        time: new Date(o.created_at).toLocaleString('vi-VN')
+      })),
+      ...recentTxns.map((t) => ({
+        type: 'stock' as const,
+        icon: STOCK_TXN_ICONS[t.type],
+        iconClass: `txn-${t.type}`,
+        text: `${STOCK_TXN_LABELS[t.type]}: ${t.product_name} (${t.quantity > 0 ? '+' : ''}${t.quantity}) ${t.created_by ? 'bởi ' + t.created_by : ''}`,
+        time: new Date(t.created_at).toLocaleString('vi-VN')
+      }))
+    ].sort((a, b) => (a.time < b.time ? 1 : -1))
+    return { activity }
+  }
+  return {}
+}
+
 adminRoutes.get('/cai-dat', requireAdmin, async (c) => {
   const db = c.env.DB
   const user = c.get('user')!
+  const activeTab = resolveTab(c.req.query('tab'))
   const settings = await getSettings(db)
-  return c.html(<SettingsPage user={user} settings={settings} />)
+  const extras = await loadTabExtras(db, activeTab)
+  return c.html(<SettingsPage user={user} settings={settings} activeTab={activeTab} {...extras} />)
 })
 
+// ---------- Tab "Thông tin chung": Cài đặt kinh doanh ----------
+adminRoutes.post('/cai-dat/thong-tin-chung', requireAdmin, async (c) => {
+  const db = c.env.DB
+  const user = c.get('user')!
+  const body = await c.req.parseBody()
+
+  await setSettings(db, {
+    biz_currency: 'VND',
+    biz_date_format: 'DD/MM/YYYY',
+    biz_language: 'vi',
+    biz_timezone: 'Asia/Ho_Chi_Minh',
+    biz_show_stock: body.biz_show_stock === '1' ? '1' : '0',
+    biz_allow_out_of_stock_order: body.biz_allow_out_of_stock_order === '1' ? '1' : '0',
+    biz_auto_confirm_order: body.biz_auto_confirm_order === '1' ? '1' : '0',
+    biz_enable_reviews: body.biz_enable_reviews === '1' ? '1' : '0'
+  })
+
+  const settings = await getSettings(db)
+  return c.html(<SettingsPage user={user} settings={settings} activeTab="thong-tin-chung" bizSuccess="Đã lưu cài đặt kinh doanh thành công." />)
+})
+
+// ---------- Tab "Cửa hàng": Thông tin cửa hàng ----------
+adminRoutes.post('/cai-dat/cua-hang', requireAdmin, async (c) => {
+  const db = c.env.DB
+  const user = c.get('user')!
+  const body = await c.req.parseBody()
+
+  const storeName = String(body.store_name || '').trim()
+  if (!storeName) {
+    const settings = await getSettings(db)
+    return c.html(<SettingsPage user={user} settings={settings} activeTab="cua-hang" storeError="Vui lòng nhập tên cửa hàng" />)
+  }
+
+  await setSettings(db, {
+    store_name: storeName,
+    store_slogan: String(body.store_slogan || '').trim(),
+    store_description: String(body.store_description || '').trim(),
+    store_logo: String(body.store_logo || '').trim(),
+    store_email: String(body.store_email || '').trim(),
+    store_phone: String(body.store_phone || '').trim(),
+    store_address: String(body.store_address || '').trim()
+  })
+
+  const settings = await getSettings(db)
+  return c.html(<SettingsPage user={user} settings={settings} activeTab="cua-hang" storeSuccess="Đã lưu thông tin cửa hàng thành công." />)
+})
+
+// ---------- Tab "Cửa hàng": Mạng xã hội ----------
+adminRoutes.post('/cai-dat/mang-xa-hoi', requireAdmin, async (c) => {
+  const db = c.env.DB
+  const user = c.get('user')!
+  const body = await c.req.parseBody()
+
+  await setSettings(db, {
+    social_facebook: String(body.social_facebook || '').trim(),
+    social_instagram: String(body.social_instagram || '').trim(),
+    social_zalo: String(body.social_zalo || '').trim(),
+    social_youtube: String(body.social_youtube || '').trim()
+  })
+
+  const settings = await getSettings(db)
+  return c.html(<SettingsPage user={user} settings={settings} activeTab="cua-hang" socialSuccess="Đã lưu liên kết mạng xã hội thành công." />)
+})
+
+// ---------- Tab "Vận chuyển" ----------
+adminRoutes.post('/cai-dat/van-chuyen', requireAdmin, async (c) => {
+  const db = c.env.DB
+  const user = c.get('user')!
+  const body = await c.req.parseBody()
+
+  await setSettings(db, {
+    shipping_default_fee: String(body.shipping_default_fee || '').trim(),
+    shipping_freeship_threshold: String(body.shipping_freeship_threshold || '').trim()
+  })
+
+  const settings = await getSettings(db)
+  return c.html(<SettingsPage user={user} settings={settings} activeTab="van-chuyen" shippingSuccess="Đã lưu cấu hình vận chuyển thành công." />)
+})
+
+// ---------- Tab "Thông tin chung": Đổi mật khẩu tự phục vụ ----------
+adminRoutes.get('/cai-dat/doi-mat-khau', requireAdmin, async (c) => {
+  const user = c.get('user')!
+  return c.html(<ChangePasswordPage user={user} />)
+})
+
+adminRoutes.post('/cai-dat/doi-mat-khau', requireAdmin, async (c) => {
+  const db = c.env.DB
+  const user = c.get('user')!
+  const body = await c.req.parseBody()
+
+  const currentPassword = String(body.current_password || '')
+  const newPassword = String(body.new_password || '')
+  const confirmPassword = String(body.confirm_password || '')
+
+  if (newPassword !== confirmPassword) {
+    return c.html(<ChangePasswordPage user={user} error="Mật khẩu mới nhập lại không khớp" />)
+  }
+
+  const result = await changeOwnPassword(db, user.id, currentPassword, newPassword)
+  if (!result.ok) {
+    const msg =
+      result.error === 'wrong_current' ? 'Mật khẩu hiện tại không đúng' :
+      result.error === 'too_short' ? 'Mật khẩu mới phải có ít nhất 6 ký tự' :
+      'Không tìm thấy tài khoản'
+    return c.html(<ChangePasswordPage user={user} error={msg} />)
+  }
+
+  return c.html(<ChangePasswordPage user={user} success="Đã đổi mật khẩu thành công." />)
+})
+
+// ---------- Tab "Thông tin chung": Phiên đăng nhập (danh sách thật từ bảng sessions) ----------
+adminRoutes.get('/cai-dat/phien-dang-nhap', requireAdmin, async (c) => {
+  const db = c.env.DB
+  const user = c.get('user')!
+  const currentSessionId = getSessionCookie(c)
+  const { results } = await db
+    .prepare(`SELECT id, created_at, expires_at FROM sessions WHERE user_id = ? ORDER BY created_at DESC`)
+    .bind(user.id)
+    .all<{ id: string; created_at: string; expires_at: string }>()
+  return c.html(<SessionsPage user={user} sessions={results || []} currentSessionId={currentSessionId} />)
+})
+
+adminRoutes.post('/cai-dat/phien-dang-nhap/:id/thu-hoi', requireAdmin, async (c) => {
+  const db = c.env.DB
+  const user = c.get('user')!
+  const sessionId = c.req.param('id')
+  const currentSessionId = getSessionCookie(c)
+
+  if (sessionId === currentSessionId) {
+    return c.text('Không thể thu hồi phiên đang dùng để đăng nhập — vui lòng dùng nút Đăng xuất.', 400)
+  }
+  await db.prepare(`DELETE FROM sessions WHERE id = ? AND user_id = ?`).bind(sessionId, user.id).run()
+  return c.redirect('/admin/cai-dat/phien-dang-nhap')
+})
+
+// ---------- Tab "Email & Thông báo" — giữ nguyên toàn bộ route từ v2.1, chỉ đổi cách render (kèm activeTab) ----------
 adminRoutes.post('/cai-dat', requireAdmin, async (c) => {
   const db = c.env.DB
   const user = c.get('user')!
@@ -1335,7 +1515,7 @@ adminRoutes.post('/cai-dat', requireAdmin, async (c) => {
 
   if (!notificationEmail) {
     const settings = await getSettings(db)
-    return c.html(<SettingsPage user={user} settings={settings} error="Vui lòng nhập email nhận thông báo" />)
+    return c.html(<SettingsPage user={user} settings={settings} activeTab="email-thong-bao" error="Vui lòng nhập email nhận thông báo" />)
   }
 
   await setSetting(db, 'notification_email', notificationEmail)
@@ -1344,7 +1524,7 @@ adminRoutes.post('/cai-dat', requireAdmin, async (c) => {
   }
 
   const settings = await getSettings(db)
-  return c.html(<SettingsPage user={user} settings={settings} success="Đã lưu cài đặt thông báo thành công." />)
+  return c.html(<SettingsPage user={user} settings={settings} activeTab="email-thong-bao" success="Đã lưu cài đặt thông báo thành công." />)
 })
 
 adminRoutes.post('/cai-dat/gui-test', requireAdmin, async (c) => {
@@ -1367,10 +1547,9 @@ adminRoutes.post('/cai-dat/gui-test', requireAdmin, async (c) => {
     ]
   })
 
-  return c.html(<SettingsPage user={user} settings={settings} testResult={testResult} />)
+  return c.html(<SettingsPage user={user} settings={settings} activeTab="email-thong-bao" testResult={testResult} />)
 })
 
-// ==================== Cài đặt thông báo Telegram (chỉ admin) ====================
 adminRoutes.post('/cai-dat/telegram', requireAdmin, async (c) => {
   const db = c.env.DB
   const user = c.get('user')!
@@ -1381,7 +1560,7 @@ adminRoutes.post('/cai-dat/telegram', requireAdmin, async (c) => {
 
   if (!chatId) {
     const settings = await getSettings(db)
-    return c.html(<SettingsPage user={user} settings={settings} telegramError="Vui lòng nhập Chat ID của Group Telegram" />)
+    return c.html(<SettingsPage user={user} settings={settings} activeTab="email-thong-bao" telegramError="Vui lòng nhập Chat ID của Group Telegram" />)
   }
 
   await setSetting(db, 'telegram_chat_id', chatId)
@@ -1392,11 +1571,11 @@ adminRoutes.post('/cai-dat/telegram', requireAdmin, async (c) => {
   const settings = await getSettings(db)
   if (!settings.telegram_bot_token) {
     return c.html(
-      <SettingsPage user={user} settings={settings} telegramError="Đã lưu Chat ID, nhưng chưa có Bot Token — vui lòng nhập Bot Token để có thể gửi thông báo." />
+      <SettingsPage user={user} settings={settings} activeTab="email-thong-bao" telegramError="Đã lưu Chat ID, nhưng chưa có Bot Token — vui lòng nhập Bot Token để có thể gửi thông báo." />
     )
   }
 
-  return c.html(<SettingsPage user={user} settings={settings} telegramSuccess="Đã lưu cài đặt Telegram thành công." />)
+  return c.html(<SettingsPage user={user} settings={settings} activeTab="email-thong-bao" telegramSuccess="Đã lưu cài đặt Telegram thành công." />)
 })
 
 adminRoutes.post('/cai-dat/telegram/gui-test', requireAdmin, async (c) => {
@@ -1406,7 +1585,7 @@ adminRoutes.post('/cai-dat/telegram/gui-test', requireAdmin, async (c) => {
 
   const telegramTestResult = await sendTelegramTestMessage(settings.telegram_bot_token, settings.telegram_chat_id)
 
-  return c.html(<SettingsPage user={user} settings={settings} telegramTestResult={telegramTestResult} />)
+  return c.html(<SettingsPage user={user} settings={settings} activeTab="email-thong-bao" telegramTestResult={telegramTestResult} />)
 })
 
 async function parseStaffCreateForm(db: D1Database, body: Record<string, any>) {

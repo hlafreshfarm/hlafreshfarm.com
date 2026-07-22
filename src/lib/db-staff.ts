@@ -1,7 +1,8 @@
-// Data-access layer cho quản lý tài khoản Admin/Nhân viên (admin_users) — dùng cho UI "Quản lý nhân viên".
+// Data-access layer cho quản lý tài khoản Admin/Nhân viên (admin_users) — dùng cho UI "Quản lý nhân viên"
+// và cho tính năng "Đổi mật khẩu" tự phục vụ ở tab Bảo mật (/admin/cai-dat, tab "Thông tin chung").
 // Mỗi nhân viên có tài khoản riêng (không dùng tài khoản chung).
 
-import { hashPassword } from './auth'
+import { hashPassword, verifyPassword } from './auth'
 
 export interface StaffUser {
   id: number
@@ -93,4 +94,26 @@ export async function toggleStaffActive(db: D1Database, id: number, isActive: bo
 export async function deleteStaffUser(db: D1Database, id: number): Promise<void> {
   await db.prepare(`DELETE FROM sessions WHERE user_id = ?`).bind(id).run()
   await db.prepare(`DELETE FROM admin_users WHERE id = ?`).bind(id).run()
+}
+
+/** Đổi mật khẩu TỰ PHỤC VỤ (dùng ở tab Bảo mật /admin/cai-dat) — yêu cầu nhập đúng mật khẩu hiện
+ * tại trước khi đổi, khác với updateStaffUser() ở trang "Nhân viên" (admin có thể đặt lại mật khẩu
+ * người khác mà không cần biết mật khẩu cũ). Trả về mã lỗi để hiển thị thông báo phù hợp, không throw. */
+export async function changeOwnPassword(
+  db: D1Database,
+  userId: number,
+  currentPassword: string,
+  newPassword: string
+): Promise<{ ok: true } | { ok: false; error: 'wrong_current' | 'not_found' | 'too_short' }> {
+  if (!newPassword || newPassword.length < 6) return { ok: false, error: 'too_short' }
+
+  const row = await db.prepare(`SELECT password_hash FROM admin_users WHERE id = ?`).bind(userId).first<{ password_hash: string }>()
+  if (!row) return { ok: false, error: 'not_found' }
+
+  const matches = await verifyPassword(currentPassword, row.password_hash)
+  if (!matches) return { ok: false, error: 'wrong_current' }
+
+  const newHash = await hashPassword(newPassword)
+  await db.prepare(`UPDATE admin_users SET password_hash = ? WHERE id = ?`).bind(newHash, userId).run()
+  return { ok: true }
 }

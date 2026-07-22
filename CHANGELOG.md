@@ -9,9 +9,49 @@ Tất cả các thay đổi đáng chú ý của dự án **HLA FreshFarm** đư
 ## [Chưa phát hành]
 
 ### Dự kiến
-- Trang đổi mật khẩu tự phục vụ cho admin/staff (đổi mật khẩu của chính mình mà không cần đi qua danh sách "Nhân viên")
 - Deploy chính thức lên Cloudflare Pages production
 - Tích hợp mã khuyến mãi vào luồng đặt hàng công khai (`/api/order`, modal giỏ hàng, modal đặt hàng nhanh) — hạ tầng data-access (`validatePromotionForCheckout()`, `buildIncrementUsedCountStatement()`) đã sẵn sàng ở v2.6.0, chưa nối vào checkout
+- Xây hạ tầng xác thực 2 lớp (2FA) thật — hiện chỉ hiển thị nhãn "Sắp có" ở tab Bảo mật
+- Nối `shipping_default_fee`/`shipping_freeship_threshold` (Cài đặt → Vận chuyển) vào tính phí ship thật lúc đặt hàng — hiện chỉ lưu cấu hình, chưa dùng ở `order.ts`
+- Bảng nhật ký hệ thống riêng (đăng nhập/đổi cài đặt...) — tab "Nhật ký hoạt động" hiện đang gộp tạm từ đơn hàng mới + giao dịch kho
+
+---
+
+## [2.7.0] — 2026-07-22
+
+### Thay đổi (Changed) — thiết kế lại module "Cài đặt" trong Admin Dashboard theo ảnh giao diện tham chiếu
+
+- **Trang Cài đặt (`/admin/cai-dat`, chỉ admin) xây lại từ 2 panel đơn giản (Email/Telegram) thành 7 tab đầy đủ** theo bố cục/phong cách ảnh mockup người dùng cung cấp: **Thông tin chung** (Cài đặt kinh doanh + Bảo mật tài khoản), **Cửa hàng** (Thông tin cửa hàng + Mạng xã hội), **Thanh toán** (liên kết sang module Phương thức thanh toán có sẵn, không xây trùng), **Vận chuyển** (cấu hình phí ship — chưa nối vào checkout), **Email & Thông báo** (giữ nguyên nguyên trạng từ v2.1), **Phân quyền** (ma trận quyền thật theo `AdminLayout.tsx`), **Nhật ký hoạt động** (gộp đơn hàng + giao dịch kho thật) — chọn tab qua `?tab=...`, tái dùng pattern `.order-tabs`/`.order-tab` (đổi tên `.settings-tabs`/`.settings-tab` cho đúng ngữ nghĩa)
+- **Thích ứng vì ảnh tham chiếu trùng nội dung giữa tab "Thông tin chung" và "Cửa hàng"** (ảnh gốc nhét panel Thông tin cửa hàng/Mạng xã hội vào đúng tab "Thông tin chung" trong khi tab bar lại có riêng 1 tab "Cửa hàng" khác): quyết định tách theo đúng TÊN tab để không trùng lặp — không thiếu panel nào so với ảnh gốc, chỉ đổi tab chứa cho hợp lý về ngữ nghĩa (xem chú thích chi tiết trong `Settings.tsx`)
+- **Data layer `db-settings.ts` mở rộng từ 4 lên 23 khoá cài đặt**: thêm `store_*` (tên/slogan/mô tả/logo/email/điện thoại/địa chỉ), `social_*` (facebook/instagram/zalo/youtube), `biz_*` (tiền tệ/ngày/ngôn ngữ/múi giờ + 4 công tắc hiển thị tồn kho/cho phép đặt hàng khi hết hàng/tự động xác nhận đơn/bật đánh giá), `shipping_*` (phí mặc định/ngưỡng freeship) — thêm hàm `setSettings()` lưu nhiều khoá 1 lần; giá trị mặc định khai báo tập trung ở `DEFAULTS`
+- **Migration mới `0012_settings_extended.sql`**: chèn giá trị mặc định cho 19 khoá cài đặt mới bằng `INSERT OR IGNORE` — **không bịa dữ liệu**: `store_name`/`store_slogan`/`store_email`/`store_phone`/`store_address` lấy đúng từ hằng số thật đã dùng ở `Layout.tsx`/`AdminLayout.tsx` (SITE_NAME/SITE_EMAIL/SITE_PHONE/SITE_ADDRESS, slogan sidebar admin), `store_logo`/`social_*` để trống (đã tìm kiếm web xác nhận HLA FreshFarm chưa có logo file hay trang mạng xã hội thật nào), `biz_currency=VND`/`biz_date_format=DD/MM/YYYY`/`biz_language=vi`/`biz_timezone=Asia/Ho_Chi_Minh` (website chỉ vận hành 1 lựa chọn duy nhất, dropdown chỉ có đúng 1 `<option>` kèm chú thích rõ chưa có hạ tầng đa tiền tệ/đa ngôn ngữ thật), 4 công tắc kinh doanh mặc định `0` (tắt), `shipping_*` để trống
+- **Công tắc bật/tắt (`.settings-toggle-switch`) xây thuần HTML/CSS `<input type="checkbox">`** — không dùng JS, submit tự nhiên theo `<form>` bao ngoài khi bấm "Lưu thay đổi" (nhất quán với kiến trúc server-render không JS framework của toàn site); khác `.pm-toggle-switch` ở module Phương thức thanh toán (submit ngay từng công tắc 1, không nằm trong form lớn) — 2 pattern phục vụ 2 nhu cầu khác nhau nên không dùng chung
+- **Trang con "Đổi mật khẩu" (`/admin/cai-dat/doi-mat-khau`, GET+POST)** — tính năng tự phục vụ đã ghi trong mục "Dự kiến" từ v2.6.0, nay hoàn thành: hàm mới `changeOwnPassword()` (`db-staff.ts`) yêu cầu nhập đúng mật khẩu hiện tại (khác `updateStaffUser()` ở trang "Nhân viên" — admin đặt lại mật khẩu người khác không cần biết mật khẩu cũ), validate mật khẩu mới ≥ 6 ký tự và khớp nhập lại, báo lỗi rõ theo từng trường hợp (sai mật khẩu hiện tại / không khớp nhập lại / quá ngắn)
+- **Trang con "Phiên đăng nhập" (`/admin/cai-dat/phien-dang-nhap`, GET + `POST .../:id/thu-hoi`)** — danh sách **thật** từ bảng `sessions` của chính tài khoản đang đăng nhập (thời gian đăng nhập/hết hạn), gắn nhãn "Phiên hiện tại" cho phiên đang dùng (dò qua cookie `getSessionCookie()`) và không cho thu hồi phiên đó (chặn ở server, trả lỗi 400 rõ ràng, hướng dẫn dùng nút Đăng xuất); các phiên khác có nút "Thu hồi" xoá thẳng khỏi bảng `sessions`
+- **Tab "Phân quyền"**: ma trận quyền theo vai trò lấy **thật** từ `NAV_ITEMS` của `AdminLayout.tsx` (11 module, cột "Nhân viên" tính theo cờ `adminOnly` thật của từng module) — không bịa ra hệ thống phân quyền chi tiết hơn thực tế đang có; sidebar phải hiển thị số lượng Quản trị viên/Nhân viên đang hoạt động thật (`listStaffUsers()`)
+- **Tab "Nhật ký hoạt động"**: gộp 8 đơn hàng mới nhất (`listOrders()`) + 8 giao dịch kho gần nhất (`listRecentTransactions()`) thật, sắp theo thời gian giảm dần, tái dùng `.inventory-txn-row`/`.inventory-txn-icon` từ module Kho hàng — chú thích rõ đây chưa phải bảng nhật ký hệ thống riêng (đăng nhập/sửa cài đặt)
+- **Tab "Thanh toán"**: chỉ hiển thị panel giới thiệu + nút liên kết sang `/admin/phuong-thuc-thanh-toan` — không xây trùng module Phương thức thanh toán đã có từ v2.5.0
+- **Tab "Vận chuyển"**: banner cảnh báo màu vàng nói rõ 2 trường phí mặc định/ngưỡng freeship **chỉ lưu cấu hình, chưa được nối vào tính phí ship thật lúc đặt hàng** (`order.ts` hiện không tính phí ship)
+- **2FA**: hiển thị đúng như ảnh tham chiếu (hàng riêng, badge) nhưng badge ghi "Sắp có" (không phải "Đã bật" như ảnh gốc) vì hạ tầng 2FA thật chưa được xây — tránh hiển thị sai trạng thái bảo mật
+- **"Xóa tài khoản"**: hiển thị hàng nguy hiểm (đỏ) đúng như ảnh nhưng nội dung là thông báo trung thực "chưa hỗ trợ tự xoá tài khoản đang đăng nhập" kèm hướng dẫn nhờ 1 Quản trị viên khác xoá tại trang "Nhân viên" — không giả vờ có nút xoá hoạt động
+- **CSS mới trong `admin.css`**: `.settings-tabs`/`.settings-tab`, `.settings-grid`/`.settings-main`/`.settings-sidebar`, `.settings-logo-*`, `.settings-social-*` (+ 4 màu thương hiệu Facebook/Instagram/Zalo/YouTube), `.settings-toggle-row`/`-label`/`-desc`/`-switch`/`-slider`, `.settings-security-*`/`.settings-danger-row`, cùng quy tắc responsive Mobile (≤768px: `.settings-grid` 1 cột, tab bar cuộn ngang, hàng logo/mạng xã hội xuống dòng)
+
+### Đã kiểm tra (Verified)
+
+- `npm run build` — thành công, `dist/_worker.js` 440.11 kB (gzip 99.98 kB)
+- Migration `0012_settings_extended.sql` áp dụng D1 local thành công (22 lệnh, xác nhận qua `wrangler d1 execute`)
+- Curl (đăng nhập admin) cả 7 tab qua `GET /admin/cai-dat?tab=...` — đều HTTP 200, đúng nội dung thật (tên/email/điện thoại/địa chỉ cửa hàng khớp `Layout.tsx`, số Quản trị viên/Nhân viên đúng dữ liệu D1, hoạt động gần đây có dữ liệu thật)
+- 4 form lưu cài đặt (`POST /cai-dat/thong-tin-chung`, `/cua-hang`, `/mang-xa-hoi`, `/van-chuyen`) — tất cả HTTP 200 kèm thông báo thành công đúng tab
+- `GET /admin/cai-dat/doi-mat-khau` (HTTP 200) và `POST` — kiểm cả 4 nhánh: sai mật khẩu hiện tại, nhập lại không khớp, mật khẩu mới quá ngắn (đều báo lỗi đúng, không đổi), đổi thành công (báo "Đã đổi mật khẩu thành công", xác nhận đăng nhập lại được với mật khẩu mới) — đã đổi thử rồi đổi ngược lại mật khẩu gốc để không ảnh hưởng dữ liệu thật
+- `GET /admin/cai-dat/phien-dang-nhap` — hiển thị đúng danh sách phiên thật từ bảng `sessions`, đánh dấu đúng "Phiên hiện tại"; `POST .../:id/thu-hoi` với phiên cũ → 302 (xoá thành công, xác nhận qua D1 còn 0 dòng), với phiên hiện tại → HTTP 400 kèm thông báo chặn đúng
+- Hồi quy: `/`, `/products`, `/admin`, `/admin/don-hang`, `/admin/san-pham`, `/admin/danh-muc`, `/admin/nhan-vien`, `/admin/khach-hang`, `/admin/phuong-thuc-thanh-toan`, `/admin/kho-hang`, `/admin/bao-cao`, `/admin/khuyen-mai` — tất cả vẫn HTTP 200
+- `pm2 logs --nostream` — không có lỗi phát sinh trong toàn bộ quá trình test
+
+### Chưa hoàn thiện (ghi rõ để làm tiếp)
+
+- ⚠️ Phí vận chuyển cấu hình ở tab "Vận chuyển" **chưa được nối vào `order.ts`** — đặt hàng hiện tại chưa cộng phí ship
+- ⚠️ 2FA chỉ là placeholder UI ("Sắp có") — chưa có hạ tầng thật
+- ⚠️ Tab "Nhật ký hoạt động" đang gộp tạm từ đơn hàng + giao dịch kho — chưa có bảng nhật ký hệ thống riêng ghi lại đăng nhập/thay đổi cài đặt
 
 ---
 

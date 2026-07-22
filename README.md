@@ -120,6 +120,10 @@ Dự án bắt đầu là bản **viết lại full-stack** từ website tĩnh g
   - Đổi mật khẩu cho tài khoản khác (để trống = giữ mật khẩu cũ)
   - Khoá tài khoản (`is_active=0`) → tài khoản bị khoá không đăng nhập được, nhưng dữ liệu vẫn giữ nguyên
   - **Bảo vệ**: không thể tự khoá/xoá/đổi vai trò tài khoản của chính mình; không thể hạ quyền hoặc khoá/xoá **Quản trị viên cuối cùng** (luôn phải còn ít nhất 1 admin đang hoạt động)
+- ✅ **Module Cài đặt thiết kế lại theo ảnh giao diện tham chiếu (v2.7.0)** (`/admin/cai-dat`, chỉ admin) — từ 2 panel đơn giản (Email/Telegram) mở rộng thành **7 tab**: **Thông tin chung** (Cài đặt kinh doanh: tiền tệ/ngày/ngôn ngữ/múi giờ + 4 công tắc hiển thị tồn kho/cho phép đặt hàng khi hết hàng/tự động xác nhận đơn/bật đánh giá — cùng panel Bảo mật tài khoản), **Cửa hàng** (thông tin cửa hàng: tên/slogan/mô tả/logo/liên hệ + mạng xã hội Facebook/Instagram/Zalo/YouTube), **Thanh toán** (liên kết sang module Phương thức thanh toán có sẵn), **Vận chuyển** (cấu hình phí ship — chưa nối vào checkout), **Email & Thông báo** (Resend + Telegram, giữ nguyên từ v2.1), **Phân quyền** (ma trận quyền thật theo module), **Nhật ký hoạt động** (gộp đơn hàng + giao dịch kho thật)
+  - **Trang con "Đổi mật khẩu" tự phục vụ** (`/admin/cai-dat/doi-mat-khau`) — admin/nhân viên tự đổi mật khẩu của chính mình, yêu cầu nhập đúng mật khẩu hiện tại trước khi đổi
+  - **Trang con "Phiên đăng nhập"** (`/admin/cai-dat/phien-dang-nhap`) — danh sách phiên đăng nhập thật từ bảng `sessions` của tài khoản đang dùng, đánh dấu "Phiên hiện tại", cho thu hồi từng phiên khác (không thu hồi được phiên đang dùng)
+  - ⚠️ 2FA chỉ là placeholder "Sắp có"; "Xóa tài khoản" hiển thị thông báo trung thực chưa hỗ trợ — xem mục 10
 - ✅ **Cài đặt thông báo email** (`/admin/cai-dat`, chỉ admin): kết nối gửi email tự động tới `hlafreshfarm@gmail.com` mỗi khi có đơn hàng mới, qua dịch vụ [Resend](https://resend.com)
   - Nhập/đổi **Resend API Key** và **email nhận thông báo** trực tiếp trên UI, lưu vào D1 (bảng `settings`) — không cần deploy lại hoặc đổi Cloudflare secret
   - Nút **"Gửi email test"** để kiểm tra cấu hình hoạt động đúng trước khi dùng thật
@@ -218,8 +222,15 @@ Dự án bắt đầu là bản **viết lại full-stack** từ website tĩnh g
 | `/admin/nhan-vien/:id/sua` | GET/POST | **admin only** | Sửa tài khoản (họ tên, vai trò, mật khẩu, trạng thái) |
 | `/admin/nhan-vien/:id/khoa-mo` | POST | **admin only** | Khoá/mở tài khoản |
 | `/admin/nhan-vien/:id/xoa` | POST | **admin only** | Xoá tài khoản |
-| `/admin/cai-dat` | GET/POST | **admin only** | Xem/cập nhật cấu hình email thông báo (Resend API Key, email nhận) |
-| `/admin/cai-dat/gui-test` | POST | **admin only** | Gửi 1 email test để kiểm tra cấu hình |
+| `/admin/cai-dat` | GET | **admin only** | Trang Cài đặt 7 tab (query: `tab` = `thong-tin-chung`\|`cua-hang`\|`thanh-toan`\|`van-chuyen`\|`email-thong-bao`\|`phan-quyen`\|`nhat-ky`, mặc định `thong-tin-chung`) — v2.7.0 |
+| `/admin/cai-dat/thong-tin-chung` | POST | **admin only** | Lưu Cài đặt kinh doanh (tiền tệ/ngày/ngôn ngữ/múi giờ + 4 công tắc) — v2.7.0 |
+| `/admin/cai-dat/cua-hang` | POST | **admin only** | Lưu Thông tin cửa hàng (tên/slogan/mô tả/logo/liên hệ) — v2.7.0 |
+| `/admin/cai-dat/mang-xa-hoi` | POST | **admin only** | Lưu liên kết Mạng xã hội (Facebook/Instagram/Zalo/YouTube) — v2.7.0 |
+| `/admin/cai-dat/van-chuyen` | POST | **admin only** | Lưu cấu hình Vận chuyển (phí mặc định, ngưỡng freeship) — v2.7.0 |
+| `/admin/cai-dat/doi-mat-khau` | GET/POST | **admin only** | Đổi mật khẩu tự phục vụ cho tài khoản đang đăng nhập (yêu cầu đúng mật khẩu hiện tại) — v2.7.0 |
+| `/admin/cai-dat/phien-dang-nhap` | GET | **admin only** | Danh sách phiên đăng nhập thật của tài khoản đang dùng (bảng `sessions`) — v2.7.0 |
+| `/admin/cai-dat/phien-dang-nhap/:id/thu-hoi` | POST | **admin only** | Thu hồi (xoá) 1 phiên đăng nhập khác — chặn thu hồi phiên hiện tại — v2.7.0 |
+| `/admin/cai-dat/gui-test` | POST | **admin only** | Gửi 1 email test để kiểm tra cấu hình Resend (tab Email & Thông báo) |
 | `/admin/cai-dat/telegram` | POST | **admin only** | Cập nhật cấu hình Telegram (Bot Token, Chat ID của Group) |
 | `/admin/cai-dat/telegram/gui-test` | POST | **admin only** | Gửi 1 tin nhắn test vào Group Telegram để kiểm tra cấu hình |
 
@@ -313,8 +324,13 @@ contact_messages
 ├── message          TEXT NOT NULL
 └── created_at       DATETIME DEFAULT CURRENT_TIMESTAMP
 
-settings                                  -- key-value, cấu hình thông báo đơn hàng (quản lý qua UI /admin/cai-dat)
-├── key              TEXT PK              -- 'notification_email' | 'resend_api_key' | 'telegram_bot_token' | 'telegram_chat_id'
+settings                                  -- key-value, cấu hình toàn bộ module Cài đặt (quản lý qua UI /admin/cai-dat) — mở rộng 4 → 23 khoá ở v2.7.0
+├── key              TEXT PK              -- notification_email | resend_api_key | telegram_bot_token | telegram_chat_id (v2.1)
+│                                          -- store_name | store_slogan | store_description | store_logo | store_email | store_phone | store_address (v2.7.0)
+│                                          -- social_facebook | social_instagram | social_zalo | social_youtube (v2.7.0)
+│                                          -- biz_currency | biz_date_format | biz_language | biz_timezone (v2.7.0)
+│                                          -- biz_show_stock | biz_allow_out_of_stock_order | biz_auto_confirm_order | biz_enable_reviews (v2.7.0, '0'/'1')
+│                                          -- shipping_default_fee | shipping_freeship_threshold (v2.7.0, chưa nối vào checkout)
 ├── value            TEXT
 └── updated_at       DATETIME DEFAULT CURRENT_TIMESTAMP
 
@@ -475,7 +491,7 @@ webapp/
 │   │       ├── Inventory.tsx / InventoryForm.tsx / InventoryTransactions.tsx  # Module Kho hàng — xây mới v2.5.7
 │   │       ├── Customers.tsx / CustomerDetail.tsx  # Danh sách + hồ sơ khách hàng, xuất CSV
 │   │       ├── Staff.tsx / StaffForm.tsx      # Quản lý tài khoản admin/nhân viên
-│   │       ├── Settings.tsx                   # Cài đặt thông báo đơn hàng (Resend email + Telegram Group)
+│   │       ├── Settings.tsx                   # Cài đặt 7 tab (kinh doanh/cửa hàng/thanh toán/vận chuyển/email-thông báo/phân quyền/nhật ký) + trang con đổi mật khẩu, phiên đăng nhập — thiết kế lại v2.7.0
 │   │       └── PaymentMethods.tsx / PaymentMethodForm.tsx  # Quản lý phương thức thanh toán (v2.5.0)
 │   └── routes/
 │       ├── order.ts               # POST/GET /api/order (gửi email thông báo sau khi lưu đơn)
@@ -501,7 +517,7 @@ webapp/
 
 ### Admin / Nhân viên
 1. Vào `/dang-nhap`, đăng nhập bằng tài khoản được cấp
-2. **Admin**: xem dashboard đầy đủ (kèm doanh thu), vào **"Đơn hàng"** để cập nhật trạng thái, vào **"Sản phẩm"** để thêm/sửa/xoá/ẩn-hiện sản phẩm, vào **"Cài đặt"** để cấu hình email nhận thông báo đơn hàng mới
+2. **Admin**: xem dashboard đầy đủ (kèm doanh thu), vào **"Đơn hàng"** để cập nhật trạng thái, vào **"Sản phẩm"** để thêm/sửa/xoá/ẩn-hiện sản phẩm, vào **"Cài đặt"** để cấu hình thông tin cửa hàng/kinh doanh/vận chuyển/email nhận thông báo đơn hàng mới, đổi mật khẩu hoặc quản lý phiên đăng nhập của chính mình
 3. **Nhân viên**: xem dashboard (không có doanh thu), chỉ có quyền vào **"Đơn hàng"** để xem & cập nhật trạng thái — không thấy mục "Sản phẩm" hay "Thanh toán"
 4. Bấm **"Đăng xuất"** ở góc trên khi xong việc
 
@@ -517,9 +533,11 @@ webapp/
 
 Admin có thể vào mục **"Nhân viên"** trên sidebar quản trị (`/admin/nhan-vien`) để tự tạo tài khoản cho từng nhân viên — không cần chạy lệnh SQL thủ công. Xem chi tiết ở mục 9.
 
-**Nhận thông báo email khi có đơn hàng mới**: Admin vào mục **"Cài đặt"** trên sidebar quản trị (`/admin/cai-dat`) để nhập **Resend API Key** (lấy tại [resend.com/api-keys](https://resend.com/api-keys)) và **email nhận thông báo** (mặc định `hlafreshfarm@gmail.com`). Sau khi lưu, mọi đơn hàng mới từ website sẽ tự động gửi email chi tiết đơn hàng đến địa chỉ này. Admin có thể bấm **"Gửi email test"** để kiểm tra cấu hình trước. Có thể đổi API Key hoặc email nhận bất kỳ lúc nào mà không cần deploy lại.
+**Đổi mật khẩu của chính mình**: vào mục **"Cài đặt"** → tab **"Thông tin chung"** → panel **"Bảo mật tài khoản"** → **"Đổi mật khẩu"** (`/admin/cai-dat/doi-mat-khau`) — cần nhập đúng mật khẩu hiện tại trước khi đổi. Cũng ở panel này, mục **"Phiên đăng nhập"** (`/admin/cai-dat/phien-dang-nhap`) cho xem danh sách các phiên đăng nhập còn hiệu lực và thu hồi (đăng xuất từ xa) từng phiên khác nếu nghi ngờ bị lộ mật khẩu.
 
-**Nhận thông báo qua Group Telegram (Admin + Nhân viên)**: Cũng ở mục **"Cài đặt"** (`/admin/cai-dat`), phần **"Group Telegram"** — trang có sẵn hướng dẫn từng bước lấy **Bot Token** (tạo bot qua [@BotFather](https://t.me/BotFather) trên Telegram) và **Chat ID** (ID của Group đã thêm cả Admin + Nhân viên + bot vào). Sau khi nhập và lưu, mọi đơn hàng mới sẽ tự động gửi tin nhắn chi tiết vào Group đó — giúp **cả Admin và Nhân viên đều thấy ngay lập tức**, không phụ thuộc vào việc kiểm tra email. Admin có thể bấm **"Gửi Telegram test"** để kiểm tra cấu hình trước.
+**Nhận thông báo email khi có đơn hàng mới**: Admin vào mục **"Cài đặt"** → tab **"Email & Thông báo"** trên sidebar quản trị (`/admin/cai-dat`) để nhập **Resend API Key** (lấy tại [resend.com/api-keys](https://resend.com/api-keys)) và **email nhận thông báo** (mặc định `hlafreshfarm@gmail.com`). Sau khi lưu, mọi đơn hàng mới từ website sẽ tự động gửi email chi tiết đơn hàng đến địa chỉ này. Admin có thể bấm **"Gửi email test"** để kiểm tra cấu hình trước. Có thể đổi API Key hoặc email nhận bất kỳ lúc nào mà không cần deploy lại.
+
+**Nhận thông báo qua Group Telegram (Admin + Nhân viên)**: Cũng ở mục **"Cài đặt"** → tab **"Email & Thông báo"** (`/admin/cai-dat`), phần **"Group Telegram"** — trang có sẵn hướng dẫn từng bước lấy **Bot Token** (tạo bot qua [@BotFather](https://t.me/BotFather) trên Telegram) và **Chat ID** (ID của Group đã thêm cả Admin + Nhân viên + bot vào). Sau khi nhập và lưu, mọi đơn hàng mới sẽ tự động gửi tin nhắn chi tiết vào Group đó — giúp **cả Admin và Nhân viên đều thấy ngay lập tức**, không phụ thuộc vào việc kiểm tra email. Admin có thể bấm **"Gửi Telegram test"** để kiểm tra cấu hình trước.
 
 **Email xác nhận đơn hàng cho khách**: Nếu khách có điền **email** lúc đặt hàng, hệ thống tự động gửi thêm 1 email xác nhận riêng cho khách (mã đơn hàng, sản phẩm, tổng tiền, và thông tin chuyển khoản SHB nếu khách chọn thanh toán chuyển khoản). Nếu khách không điền email, bước này được bỏ qua, không ảnh hưởng tới việc đặt hàng. Cả email cho khách và email cho chủ shop đều được gửi từ địa chỉ **`donhang@hlafreshfarm.com`** (domain `hlafreshfarm.com` đã xác minh trên Resend).
 
@@ -585,7 +603,8 @@ npx wrangler d1 execute hlafreshfarm-production --local --command="INSERT INTO a
 
 - ❌ **Chưa deploy production** — đang chờ chọn phương án triển khai Cloudflare (BYOK hoặc Genspark-hosted), xem [`DEPLOY.md`](./DEPLOY.md)
 - ⚠️ **Module Khuyến mãi (v2.6.0) mới chỉ hoàn thiện phía Admin** — quản lý (CRUD/lọc/xuất CSV) đã đầy đủ, nhưng **chưa tích hợp mã khuyến mãi vào luồng đặt hàng công khai**: `src/routes/order.ts` (API `/api/order`) chưa nhận/validate `promotion_code`, `OrderModals.tsx`/`ProductDetailParts.tsx` (form giỏ hàng/đặt hàng nhanh) chưa có ô nhập mã, `public/static/app.js` chưa gửi mã lên server; các hàm data-access cần thiết (`validatePromotionForCheckout()`, `buildIncrementUsedCountStatement()` trong `db-promotions.ts`) đã viết sẵn nhưng chưa được gọi — vì vậy `used_count` và "Doanh thu từ KM" hiện tại luôn bằng 0
-- ⚠️ Admin đã có thể đổi mật khẩu cho **tài khoản khác** qua `/admin/nhan-vien/:id/sua`, nhưng chưa có trang **"đổi mật khẩu của chính mình"** dạng tự phục vụ (không cần đi qua danh sách Nhân viên)
+- ✅ **Trang "Đổi mật khẩu" tự phục vụ đã hoàn thành (v2.7.0)** — xem mục 2, 3 (`/admin/cai-dat/doi-mat-khau`)
+- ⚠️ **Module Cài đặt (v2.7.0)**: phí vận chuyển (tab "Vận chuyển") mới chỉ lưu cấu hình, **chưa nối vào `order.ts`** để tính phí ship thật lúc đặt hàng; 2FA chỉ là placeholder UI "Sắp có", chưa có hạ tầng thật; tab "Nhật ký hoạt động" đang gộp tạm từ đơn hàng + giao dịch kho, chưa có bảng nhật ký hệ thống riêng (đăng nhập/đổi cài đặt)
 - ⚠️ `GET /api/order` hiện **chưa có xác thực** — nên chuyển sang dùng route `/admin/don-hang` (đã có xác thực) và deprecate endpoint JSON thô này
 - ✅ Đã có gửi email thông báo đơn hàng mới tới `hlafreshfarm@gmail.com` qua Resend (`/admin/cai-dat`), email xác nhận đơn hàng gửi tới khách hàng (nếu có điền email), cả 2 gửi từ `donhang@hlafreshfarm.com`, và thông báo đơn hàng mới qua Group Telegram (Admin + Nhân viên) — chưa có gửi SMS/Zalo OA xác nhận cho khách
 - ⚠️ Chưa có thanh toán online tự động xác nhận (chuyển khoản hiện là thủ công — khách chuyển tiền, admin xác nhận bằng mắt qua sao kê)
@@ -593,7 +612,7 @@ npx wrangler d1 execute hlafreshfarm-production --local --command="INSERT INTO a
 - 💡 Có thể thêm rate-limit ở tầng server (hiện chỉ có ở client) để chống spam triệt để hơn
 - 💡 Có thể thêm ảnh sản phẩm dạng WebP responsive (`srcset`) để tối ưu tốc độ tải trên di động
 - 💡 Có thể thêm log lịch sử thay đổi trạng thái đơn hàng (ai đổi, khi nào)
-- ✅ Dashboard/Tổng quan (v2.4.1), Đơn hàng (v2.5.4), Sản phẩm (v2.5.5), **Danh mục (v2.5.6, module mới)**, **Kho hàng (v2.5.7, module mới)** và **Khách hàng (v2.5.8)** đã được thiết kế lại theo ảnh mockup tham khảo — **các trang quản trị còn lại (Nhân viên, Cài đặt, Phương thức thanh toán) vẫn dùng giao diện cũ**, chưa được đồng bộ theo phong cách mới; nên làm tiếp ở phiên bản sau để toàn bộ admin panel nhất quán
+- ✅ Dashboard/Tổng quan (v2.4.1), Đơn hàng (v2.5.4), Sản phẩm (v2.5.5), **Danh mục (v2.5.6, module mới)**, **Kho hàng (v2.5.7, module mới)**, **Khách hàng (v2.5.8)**, **Báo cáo (v2.5.9, module mới)**, **Khuyến mãi (v2.6.0, module mới)** và **Cài đặt (v2.7.0, thiết kế lại 7 tab)** đã được thiết kế lại theo ảnh mockup tham khảo — **các trang quản trị còn lại (Nhân viên, Phương thức thanh toán) vẫn dùng giao diện cũ**, chưa được đồng bộ theo phong cách mới; nên làm tiếp ở phiên bản sau để toàn bộ admin panel nhất quán
 - ✅ **Module Khách hàng thiết kế lại theo ảnh tham chiếu đã hoàn thành (v2.5.8)**: 5 KPI kèm % thay đổi theo tháng + 4 tab lọc nhanh (thay dropdown phân loại cũ) + phân loại (VIP/Thân thiết/Tiềm năng mới/Mới/Không hoạt động) + tìm kiếm/sắp xếp/phân trang thật + hồ sơ chi tiết (đơn hàng gần đây + ghi chú nội bộ có thể chỉnh sửa) + xuất CSV — xem mục 2 và 3
   - ⚠️ **Hạn chế cần biết**: vì chưa có bảng `customers` riêng, khách hàng (ở cả module này và widget "Khách hàng mới" trên Dashboard) được suy ra từ **số điện thoại** trong `orders` — nếu 2 người dùng chung SĐT (hiếm) sẽ bị gộp làm 1 khách hàng; nếu khách đổi SĐT sẽ bị tính là khách mới; nếu sau này có tài khoản khách hàng thật nên chuyển sang đếm theo `customer_id`
   - ⚠️ **Quy mô dữ liệu thật hiện rất nhỏ** (3 khách hàng/4 đơn hàng) so với ảnh tham chiếu (2.486 khách hàng) — toàn bộ UI/tính năng (5 KPI, 4 tab, phân trang, avatar) đã xây đầy đủ và đúng theo ảnh, số liệu sẽ hiển thị đúng tỉ lệ thật khi dữ liệu tăng lên, không có dữ liệu giả được thêm vào
