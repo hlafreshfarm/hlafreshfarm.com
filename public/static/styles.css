@@ -27,6 +27,9 @@ body {
 .gradient-nu {
   background: linear-gradient(135deg, #8b6f47 0%, #5a4a3a 100%);
 }
+.gradient-earth {
+  background: linear-gradient(135deg, #8b6f47 0%, #5a4a3a 100%);
+}
 .hero-overlay {
   background: linear-gradient(to bottom, rgba(102, 165, 48, 0.2), rgba(61, 47, 36, 0.7));
 }
@@ -421,6 +424,7 @@ body {
 
 /* Contact page */
 .badge-green { background: #66a530; color: white; padding: 0.5rem 1rem; border-radius: 2rem; font-weight: 600; display: inline-block; }
+.badge-earth { background: #8b6f47; color: white; padding: 0.5rem 1rem; border-radius: 2rem; font-weight: 600; display: inline-block; }
 .quote-large {
   font-size: 1.75rem;
   line-height: 2.25rem;

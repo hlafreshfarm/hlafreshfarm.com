@@ -17,6 +17,29 @@ Tất cả các thay đổi đáng chú ý của dự án **HLA FreshFarm** đư
 
 ---
 
+## [2.9.0] — 2026-07-23
+
+### Thay đổi (Changed) — thiết kế lại trang chi tiết sản phẩm công khai `/products/nu-vetiver`
+
+- **`NuVetiver.tsx` mở rộng từ 7 lên 11 khối nội dung**, giữ nguyên cấu trúc/Layout/component chung (`QuickOrderButton`, `PriceBlock`, `ProductToastAndSpinner`, `QuickOrderFormModal`) và bố cục/spacing/typography (`heading-font`, `section-padding`) đang dùng toàn site — bám sát file HTML marketing tham chiếu `nu-vetiver.html` do người dùng cung cấp (phiên bản dạng Nụ/cone, khác `nhang-vetiver.html` dạng tăm)
+- **Chủ đề màu nâu đất riêng cho dạng Nụ** — dùng đúng cặp màu `#8b6f47`/`#5a4a3a` (earth/brown-dark) của tài liệu tham chiếu, khác màu xanh `#66a530` (green) dùng cho `/products/nhang-vetiver`; khớp với class `theme-nuvetiver` đã có sẵn trong `styles.css` (`.theme-nuvetiver .price-sale`, `.theme-nuvetiver .btn-*`)
+- **CSS mới trong `styles.css`**: `.gradient-earth` (`linear-gradient(135deg, #8b6f47 0%, #5a4a3a 100%)`, đặt cạnh `.gradient-nu` có sẵn) và `.badge-earth` (nền `#8b6f47`, chữ trắng, bo tròn — đặt cạnh `.badge-green` có sẵn) để dùng riêng cho các nút CTA/badge chủ đề nâu đất của trang này
+- **Tái sử dụng khối phong thủy "Vetiver & Năng Lượng Đất: Tìm Về Sự Ổn Định"** (cùng ảnh thật `Vetiver-nang-luong.jpg` đã dùng ở `/products/nhang-vetiver`) — nội dung áp dụng chung cho nguyên liệu rễ Vetiver, không phân biệt dạng tăm/nụ
+- **Không tái sử dụng khối "6 Bước Thanh Tẩy" (`.ritual-step-card`)** — nội dung nghi lễ đó gắn với hành động thắp/xông nhang tăm, không khớp trực tiếp với cách dùng nụ đốt trên đế; thay vào đó giữ khối "Thời Gian Cháy & Cách Dùng" riêng cho dạng nụ (20-30 phút/nụ)
+- **Không tái sử dụng bảng so sánh/đánh giá** (có ở `nhang-vetiver.html` nhưng không có trong `nu-vetiver.html` tham chiếu) — tránh bịa nội dung không có trong tài liệu nguồn
+- **Thêm khối "Cam Kết Từ HLA FreshFarm"** (5 mục, cùng pattern `.commitment-card` đã có) và **khối FAQ 6 câu hỏi** dùng `<details>/<summary>` (`.faq-item`/`.faq-summary`/`.faq-chevron`/`.faq-answer` có sẵn, không thêm JS) — trong đó có câu hỏi riêng cho dạng nụ: "Nụ Vetiver khác gì với Nhang Vetiver dạng tăm?"
+- **Ảnh dùng lại 100% ảnh thật đã có trong `public/static/images/`**: `Nu-vetiver-alt.jpg`, `Re-vetiver.webp`, `cach-dung-Vetiver.jpg`, `Vetiver-nang-luong.jpg` — không tải ảnh mới, không dùng ảnh ngoài ngành hàng (loại bỏ hoàn toàn các ảnh không liên quan trong bộ ảnh người dùng tải lên: máy đào Volvo, hộp nhang thương hiệu khác, Hồng Treo Gió, Khoai Deo, ảnh người/nông trại stock chung)
+- **Dữ liệu động lấy từ D1 thật** (`p.sku=HLA-CON-VETIVER-STD`, `p.price_sale=150.000đ`, `p.price_original=200.000đ`, `p.unit="20 nụ / hộp"`, `p.badge`, `p.image`) — không bịa số liệu mới
+- **Sửa lỗi nhỏ**: nút gọi điện ở khối CTA dùng sai cú pháp `style="hover:color:...;"` (không hợp lệ, vô hiệu) — đổi sang class Tailwind `hover:text-[#5a4a3a]` đúng chuẩn
+
+### Đã kiểm tra (Verified)
+- `npm run build` thành công, không lỗi TypeScript/JSX (`dist/_worker.js` 472.19 kB)
+- `GET /products/nu-vetiver` trả 200, đủ 11 khối `<h2>`, 6 `.faq-item`, cả 5 ảnh thật đều xuất hiện trong HTML trả về, giá đúng 150.000đ/200.000đ, class `theme-nuvetiver` đúng
+- Không có console error khi tải trang (kiểm tra qua Playwright, chỉ có cảnh báo Tailwind CDN vốn có toàn site)
+- Regression: `/`, `/products`, `/products/nhang-vetiver`, `/products/nu-tram`, `/products/nu-thao-moc`, `/products/hong-treo-gio`, `/products/khoai-deo-quang-binh`, `/about`, `/contact`, `/video` đều trả 200 sau khi thêm CSS mới
+
+---
+
 ## [2.8.0] — 2026-07-22
 
 ### Thay đổi (Changed) — thiết kế lại trang chi tiết sản phẩm công khai `/products/nhang-vetiver`
