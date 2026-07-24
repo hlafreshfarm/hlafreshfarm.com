@@ -17,6 +17,27 @@ Tất cả các thay đổi đáng chú ý của dự án **HLA FreshFarm** đư
 
 ---
 
+## [2.11.0] — 2026-07-24
+
+### Thay đổi (Changed) — thiết kế lại trang chi tiết sản phẩm công khai `/products/nu-tram`
+
+- **`NuTram.tsx` mở rộng từ 6 lên 17 khối nội dung**, giữ nguyên cấu trúc/Layout/component chung (`QuickOrderButton`, `PriceBlock`, `ProductToastAndSpinner`, `QuickOrderFormModal`) và bố cục/spacing/typography (`heading-font`, `section-padding`) đang dùng toàn site — bám sát file HTML marketing tham chiếu `nu-tram.html` (1134 dòng) do người dùng cung cấp
+- **Chủ đề màu vàng ấm/nâu riêng cho dòng Nụ Trầm** — dùng cặp màu `#c9a76b`/`#9d7f4d` (warm-gold/darker-warm-brown) của tài liệu tham chiếu, khớp với class `theme-nutram` đã có sẵn trong `styles.css`, tái sử dụng `.gradient-incense` đã có sẵn (`linear-gradient(135deg, #c9a76b 0%, #9d7f4d 100%)`, trước đó chưa được dùng ở trang nào)
+- **CSS mới trong `styles.css`**: chỉ thêm duy nhất `.badge-incense` (nền `#c9a76b`, chữ `#3d2f24`, bo tròn — đặt cạnh `.badge-warm` có sẵn) để phân biệt với `.badge-warm` (#d4a574, đã dùng cho nu-thao-moc) và `.badge-earth` (#8b6f47, đã dùng cho nu-vetiver); toàn bộ các class cấu trúc còn lại (`.quote-large`, `.contact-card`, `.commitment-card`, `.faq-item`/`.faq-summary`/`.faq-chevron`/`.faq-answer`, `.beige-bg`, `.gradient-bg`, `.gradient-earth`) đều tái sử dụng nguyên trạng, không tạo thêm class trùng lặp
+- **17 khối nội dung theo tài liệu tham chiếu**: Hero, câu mở đầu thiền tịnh, "Nụ Trầm Là Gì?", "Nguồn Gốc & Chất Liệu" (93% bột trầm/7% keo bời lời), CTA giữa trang, "Hương Trầm & Cảm Nhận", "Thời Gian & Cách Dùng", Đặt hàng/CTA chính (`id="order-form"`), "Công Dụng & Ứng Dụng", CTA "Liên Hệ Đặt Số Lượng Lớn" (mới, theo pattern `.gradient-bg` tối, không có tiền lệ trực tiếp ở NuVetiver.tsx), "Giá Trị Phong Thủy" (mới), "Thành Phần & Cam Kết" (mới), "Thông Tin Sản Phẩm" (mới), "Phù Hợp Làm Quà Tặng" (mới, thay 3 ảnh stock Unsplash trong tài liệu tham chiếu bằng icon value-card), "Cam Kết Từ HLA FreshFarm" (mới, theo pattern chung toàn site, màu nhấn vàng ấm `#d9bd82`), FAQ 6 câu hỏi (mới), CTA cuối trang
+- **Đổi số điện thoại về hằng số chung của site**: chuyển từ số cứng cũ sang `SITE_PHONE`/`SITE_PHONE_LINK` (`0972 726 829`/`tel:0972726829`) nhập từ `Layout.tsx`, đồng bộ với `nhang-vetiver`, `nu-vetiver`, `nu-thao-moc`
+- **Loại bỏ hoàn toàn ảnh stock ngoài thương hiệu trong tài liệu tham chiếu** (3 ảnh Unsplash trong khối "Phù Hợp Làm Quà Tặng") — thay bằng 3 icon value-card (thiền/thư giãn/cân bằng); không dùng các ảnh không liên quan trong bộ ảnh người dùng tải lên (máy đào Volvo, logo HLA rời, ảnh người/nông trại/văn phòng stock chung, Hồng Treo Gió, Khoai Deo/Khoai Gieo, ảnh Nhang/Nụ Vetiver và infographic Vetiver)
+- **Ảnh dùng lại 100% ảnh thật đã có trong `public/static/images/`**: `Nu-tram-bg.webp` (Hero), `nu-tram-huong-thien.webp` (ảnh sản phẩm D1 + khối "Là Gì?"), `phong-thuy-tram-huong.webp` (khối "Giá Trị Phong Thủy"), `thien-dinh-voi-tram-huong.webp` (khối "Hương Trầm & Cảm Nhận") — không tải ảnh mới
+- **Dữ liệu động lấy từ D1 thật** (`p.sku=HLA-CON-AGARWOOD-STD`, `p.price_sale=200.000đ`, `p.price_original=280.000đ`, `p.unit=\"20 nụ / hộp\"`, `p.badge=\"Thiền & Phong Thủy\"`, `p.image`) — không bịa số liệu mới, không dùng bảng giá theo số lượng "liên hệ" của tài liệu tham chiếu
+
+### Đã kiểm tra (Verified)
+- `npm run build` thành công, không lỗi TypeScript/JSX (`dist/_worker.js` 516.14 kB)
+- `GET /products/nu-tram` trả 200, đủ 15 `<h2>`, 6 `.faq-item`, 17 `<section>`, cả 4 ảnh thật đều xuất hiện trong HTML trả về (200), class `theme-nutram` đúng, giá đúng 200.000đ/280.000đ, tag HTML cân bằng (158 `<div>`/`</div>`)
+- Không có console error khi tải trang (kiểm tra qua Playwright, chỉ có cảnh báo Tailwind CDN vốn có toàn site)
+- Regression: `/`, `/products`, `/products/nhang-vetiver`, `/products/nu-vetiver`, `/products/nu-thao-moc`, `/products/hong-treo-gio`, `/products/khoai-deo-quang-binh`, `/about`, `/contact`, `/video` đều trả 200 sau khi thêm CSS mới
+
+---
+
 ## [2.10.0] — 2026-07-24
 
 ### Thay đổi (Changed) — thiết kế lại trang chi tiết sản phẩm công khai `/products/nu-thao-moc`
