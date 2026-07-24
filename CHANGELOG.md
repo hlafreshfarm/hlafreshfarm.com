@@ -17,6 +17,26 @@ Tất cả các thay đổi đáng chú ý của dự án **HLA FreshFarm** đư
 
 ---
 
+## [2.10.0] — 2026-07-24
+
+### Thay đổi (Changed) — thiết kế lại trang chi tiết sản phẩm công khai `/products/nu-thao-moc`
+
+- **`NuThaoMoc.tsx` mở rộng từ 7 lên 13 khối nội dung**, giữ nguyên cấu trúc/Layout/component chung (`QuickOrderButton`, `PriceBlock`, `ProductToastAndSpinner`, `QuickOrderFormModal`) và bố cục/spacing/typography (`heading-font`, `section-padding`) đang dùng toàn site — bám sát file HTML marketing tham chiếu `nu-thao-moc.html` do người dùng cung cấp
+- **Chủ đề màu xanh thảo mộc riêng cho dòng Nụ Thảo Mộc** — dùng cặp màu `#7fb069`/`#5d8c4b` (herbal green sáng/đậm) và màu nhấn ấm `#d4a574` (warm-tan) của tài liệu tham chiếu, khớp với class `theme-thaomoc` đã có sẵn trong `styles.css` (`.theme-thaomoc .price-sale`, `.theme-thaomoc .btn-*`) và tái sử dụng `.gradient-herbal` đã có sẵn (`linear-gradient(135deg, #7fb069 0%, #5d8c4b 100%)`)
+- **CSS mới trong `styles.css`**: chỉ thêm duy nhất `.badge-warm` (nền `#d4a574`, chữ trắng, bo tròn — đặt cạnh `.badge-earth` có sẵn) để dùng cho các badge chủ đề màu ấm của trang này; toàn bộ các class cấu trúc còn lại (`.quote-large`, `.feature-tag`, `.commitment-card`, `.faq-item`/`.faq-summary`/`.faq-chevron`/`.faq-answer`, `.contact-card`, `.beige-bg`, `.gradient-herbal`, `.badge-green`) đều tái sử dụng nguyên trạng, không tạo thêm class trùng lặp
+- **13 khối nội dung theo tài liệu tham chiếu**: Hero, câu mở đầu thiền tịnh, "Nụ Thảo Mộc Là Gì?", "Thành Phần Từ Thiên Nhiên" (6 pill nguyên liệu: ngải cứu/vỏ bưởi/tía tô/bột Vetiver/sả/lá trầm, tỉ lệ 95%/5%), "Hương Thơm & Cảm Nhận", "Thời Gian Cháy & Cách Dùng" (mới), Đặt hàng/CTA, "Công Dụng Chính" (mở rộng thêm ứng dụng thực tế), "Xua Đuổi Côn Trùng Tự Nhiên", "Giá Trị Phong Thủy & Tinh Thần" (mới), "Thành Phần & Cam Kết Chất Lượng" (mới), "Thông Tin Sản Phẩm" (mới), "Phù Hợp Làm Quà Tặng" (mới, thay ảnh stock bằng value-card icon), "Cam Kết Từ HLA FreshFarm" (mới, theo pattern chung toàn site), FAQ 6 câu hỏi (mới), CTA cuối trang
+- **Loại bỏ hoàn toàn ảnh stock ngoài thương hiệu trong tài liệu tham chiếu** (ảnh nền Hero từ Unsplash, khối Image Break, 3 ảnh trong khối "Quà Tặng") — Hero dùng `gradient-bg` mặc định như các trang khác thay vì ảnh nền ngoài; khối Quà Tặng thay bằng 4 value-card icon; không bịa thêm dữ liệu/ảnh không thuộc ngành hàng HLA FreshFarm
+- **Ảnh dùng lại 100% ảnh thật đã có trong `public/static/images/`**: `Nu-thao-moc.webp`, `thien-dinh-voi-tram-huong.webp`, `Nu-tram-bg.webp`, `nu-tram-huong-thien.webp` — không tải ảnh mới
+- **Dữ liệu động lấy từ D1 thật** (`p.sku=HLA-CON-HERBAL-STD`, `p.price_sale=150.000đ`, `p.price_original=200.000đ`, `p.unit="20 nụ / hộp"`, `p.badge`, `p.image`) — không bịa số liệu mới
+
+### Đã kiểm tra (Verified)
+- `npm run build` thành công, không lỗi TypeScript/JSX (`dist/_worker.js` 493.92 kB)
+- `GET /products/nu-thao-moc` trả 200, đủ 13 khối `<h2>`, 6 `.faq-item`, cả 4 ảnh thật đều xuất hiện trong HTML trả về, class `theme-thaomoc` đúng, tag HTML cân bằng (179 `<div>`/`</div>`, 16 `<section>`/`</section>`)
+- Không có console error khi tải trang (kiểm tra qua Playwright, chỉ có cảnh báo Tailwind CDN vốn có toàn site)
+- Regression: `/`, `/products`, `/products/nhang-vetiver`, `/products/nu-vetiver`, `/products/nu-tram`, `/products/hong-treo-gio`, `/products/khoai-deo-quang-binh`, `/about`, `/contact`, `/video` đều trả 200 sau khi thêm CSS mới
+
+---
+
 ## [2.9.0] — 2026-07-23
 
 ### Thay đổi (Changed) — thiết kế lại trang chi tiết sản phẩm công khai `/products/nu-vetiver`
