@@ -427,6 +427,7 @@ body {
 .badge-earth { background: #8b6f47; color: white; padding: 0.5rem 1rem; border-radius: 2rem; font-weight: 600; display: inline-block; }
 .badge-warm { background: #d4a574; color: white; padding: 0.5rem 1rem; border-radius: 2rem; font-weight: 600; display: inline-block; }
 .badge-incense { background: #c9a76b; color: #3d2f24; padding: 0.5rem 1rem; border-radius: 2rem; font-weight: 600; display: inline-block; }
+.badge-orange { background: #ff7a50; color: white; padding: 0.5rem 1rem; border-radius: 2rem; font-weight: 600; display: inline-block; }
 .quote-large {
   font-size: 1.75rem;
   line-height: 2.25rem;

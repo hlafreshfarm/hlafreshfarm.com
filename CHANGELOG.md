@@ -17,6 +17,27 @@ Tất cả các thay đổi đáng chú ý của dự án **HLA FreshFarm** đư
 
 ---
 
+## [2.12.0] — 2026-07-25
+
+### Thay đổi (Changed) — thiết kế lại trang chi tiết sản phẩm công khai `/products/hong-treo-gio`
+
+- **`HongTreoGio.tsx` mở rộng từ 8 lên 16 khối nội dung**, giữ nguyên cấu trúc/Layout/component chung (`QuickOrderButton`, `PriceBlock`, `ProductToastAndSpinner`, `QuickOrderFormModal`) và bố cục/spacing/typography (`heading-font`, `section-padding`) đang dùng toàn site — bám sát file HTML marketing tham chiếu `hong-treo-gio.html` (1123 dòng) do người dùng cung cấp, kèm ảnh gallery tham chiếu
+- **Chủ đề màu cam riêng cho dòng Hồng Treo Gió** — dùng cặp màu `#ff7a50`/`#ff5722` (cam sáng/cam đậm) của tài liệu tham chiếu, khớp với class `theme-hongtreogio` đã có sẵn trong `styles.css` (`.theme-hongtreogio .price-sale`, `.theme-hongtreogio .btn-*`) và tái sử dụng `.gradient-orange` đã có sẵn (`linear-gradient(135deg, #ff7a50 0%, #ff5722 100%)`, trước đó chưa được dùng ở trang nào)
+- **CSS mới trong `styles.css`**: chỉ thêm duy nhất `.badge-orange` (nền `#ff7a50`, chữ trắng, bo tròn — đặt cạnh `.badge-incense` có sẵn) để dùng cho các badge chủ đề cam của trang này; khối "Quy Trình 5 Bước" tái sử dụng `.process-step-box`/`.process-step-icon` đã có sẵn từ `NhangVetiver.tsx` (banner quy trình sản xuất) thay vì tạo mới `.process-step`/`.process-number` như tài liệu tham chiếu tự định nghĩa; toàn bộ các class cấu trúc còn lại (`.quote-large`, `.contact-card`, `.commitment-card`, `.faq-item`/`.faq-summary`/`.faq-chevron`/`.faq-answer`, `.beige-bg`, `.gradient-bg`, `.gradient-green`, `.badge-green`, `.gallery-image`, `.floating`, `.hero-overlay`) đều tái sử dụng nguyên trạng, không tạo thêm class trùng lặp
+- **16 khối nội dung theo tài liệu tham chiếu**: Hero (ảnh nền `hong-treo-gio-bg.webp` qua `.hero-overlay`), câu mở đầu, "Hồng Treo Gió Là Gì?" (phương pháp Hoshigaki, không sấy nhiệt/không đường/không bảo quản), "Nguồn Gốc" (100% hồng Đà Lạt chín cây, 3 thẻ), "Quy Trình 5 Bước" (Tuyển Chọn/Gọt Vỏ/Phơi Gió/Massage/Hoàn Thành, dùng `.process-step-box`), "Hương Vị & Trải Nghiệm" (`gradient-bg` tối, 2 cột), "Dinh Dưỡng" (Chất Xơ/Vitamin A,C/Khoáng Chất + "Phù hợp cho"), Đặt hàng/CTA chính (`id="order-form"`, `.gradient-orange`), "Thành Phần & Cam Kết", "Hướng Dẫn Sử Dụng & Bảo Quản" (2 khối gradient cam/xanh), "Thông Tin Sản Phẩm" (`gradient-bg` tối, 4 cột: Khối Lượng/Hạn Sử Dụng/Sản Xuất/Giấy Phép), CTA "Liên Hệ Đặt Số Lượng Lớn" (mới, theo pattern chung), "Phù Hợp Làm Quà Biếu" (3 ảnh gallery thật + 3 value-card), "Cam Kết Từ HLA FreshFarm" (mới, theo pattern chung toàn site, màu nhấn cam nhạt `#ffab91`), FAQ 6 câu hỏi (mới), CTA cuối trang
+- **Đổi số điện thoại về hằng số chung của site**: chuyển từ không có/hardcode sang `SITE_PHONE`/`SITE_PHONE_LINK` (`0972 726 829`/`tel:0972726829`) nhập từ `Layout.tsx`, đồng bộ với `nhang-vetiver`, `nu-vetiver`, `nu-thao-moc`, `nu-tram`
+- **Khác biệt với các trang trước: giữ lại ảnh gallery "Phù Hợp Làm Quà Biếu" của tài liệu tham chiếu** vì đây là 3 ảnh brand asset thật đã có sẵn trong `public/static/images/` (`hop-qua.webp`, `qua-tang-nguoi-lon-tuoi.webp`, `qua-tang-suc-khoe-tinh-te.webp`), không phải ảnh stock ngoài thương hiệu như các trang trước — không dùng các ảnh không liên quan trong bộ ảnh người dùng tải lên (máy đào Volvo, logo HLA rời, ảnh người/nông trại/văn phòng stock chung, ảnh Nhang/Nụ Vetiver, ảnh Nụ Trầm, Khoai Deo QB/Khoai Gieo)
+- **Ảnh dùng lại 100% ảnh thật đã có trong `public/static/images/`**: `hong-treo-gio-bg.webp` (Hero), `hong-treo-gio1.webp` (ảnh sản phẩm D1 + khối "Là Gì?"), `hong-treo-gio-da-lat.webp` (khối "Hương Vị"), `hop-qua.webp`, `qua-tang-nguoi-lon-tuoi.webp`, `qua-tang-suc-khoe-tinh-te.webp` (khối "Quà Biếu") — không tải ảnh mới
+- **Dữ liệu động lấy từ D1 thật** (`p.sku=HLA-DRY-PERSIMMON-STD`, `p.price_sale=200.000đ`, `p.price_original=280.000đ`, `p.unit="500g / túi"`, `p.badge="Quà Tết Cao Cấp"`, `p.image`) — không bịa số liệu mới
+
+### Đã kiểm tra (Verified)
+- `npm run build` thành công, không lỗi TypeScript/JSX (`dist/_worker.js` 532.85 kB)
+- `GET /products/hong-treo-gio` trả 200, đủ 14 `<h2>`, 6 `.faq-item`, 16 `<section>`, cả 6 ảnh thật đều xuất hiện trong HTML trả về, class `theme-hongtreogio` đúng, giá đúng 200.000đ/280.000đ, số điện thoại `0972 726 829` đúng, tag HTML cân bằng (172 `<div>`/`</div>`)
+- Không có console error khi tải trang (kiểm tra qua Playwright, chỉ có cảnh báo Tailwind CDN vốn có toàn site)
+- Regression: `/`, `/products`, `/products/nhang-vetiver`, `/products/nu-vetiver`, `/products/nu-thao-moc`, `/products/nu-tram`, `/products/hong-treo-gio`, `/products/khoai-deo-quang-binh`, `/about`, `/contact`, `/video` đều trả 200 sau khi thêm CSS mới
+
+---
+
 ## [2.11.0] — 2026-07-24
 
 ### Thay đổi (Changed) — thiết kế lại trang chi tiết sản phẩm công khai `/products/nu-tram`
