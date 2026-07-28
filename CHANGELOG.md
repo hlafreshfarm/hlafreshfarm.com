@@ -17,6 +17,28 @@ Tất cả các thay đổi đáng chú ý của dự án **HLA FreshFarm** đư
 
 ---
 
+## [2.13.0] — 2026-07-28
+
+### Thay đổi (Changed) — thiết kế lại trang chi tiết sản phẩm công khai `/products/khoai-deo-quang-binh`
+
+- **`KhoaiDeo.tsx` viết lại hoàn toàn từ 8 lên 14 khối nội dung**, giữ nguyên cấu trúc/Layout/component chung (`QuickOrderButton`, `PriceBlock`, `ProductToastAndSpinner`, `QuickOrderFormModal`) và bố cục/spacing/typography (`heading-font`, `section-padding`) đang dùng toàn site — bám sát file HTML marketing tham chiếu `khoai-deo-quang-binh.html` (1204 dòng) do người dùng cung cấp, kèm ảnh gallery tham chiếu
+- **Chủ đề màu hổ phách riêng cho dòng Khoai Deo Quảng Bình** — dùng cặp màu `#f59e0b`/`#d97706` (amber sáng/đậm) của tài liệu tham chiếu, khớp với class `theme-khoaideoqb` đã có sẵn trong `styles.css` (`.theme-khoaideoqb .price-sale`, `.theme-khoaideoqb .btn-*`) và tái sử dụng `.gradient-khoai` đã có sẵn (`linear-gradient(135deg, #f59e0b 0%, #d97706 100%)`, trước đó chưa được dùng ở trang nào)
+- **CSS mới trong `styles.css`**: chỉ thêm duy nhất `.badge-khoai` (nền gradient `#f59e0b`→`#d97706`, chữ trắng, bo tròn — đặt cạnh `.badge-orange` có sẵn); **sửa 1 giả định sai từ trước** — `.badge-khoai` được cho là đã tồn tại nhưng khi kiểm tra lại bằng `grep` thì không có, đã bổ sung đúng; toàn bộ các class cấu trúc còn lại (`.quote-large`, `.contact-card`, `.gallery-image`, `.process-step-box`/`.process-step-icon`, `.commitment-card`, `.faq-item`/`.faq-summary`/`.faq-chevron`/`.faq-answer`, `.beige-bg`, `.gradient-bg`, `.hero-overlay`, `.floating`) đều tái sử dụng nguyên trạng, không tạo thêm class trùng lặp
+- **14 khối nội dung theo tài liệu tham chiếu**: Hero (ảnh nền động `p.image` qua `.hero-overlay`, 3 pill thống kê, ảnh floating), "Khoai Deo Là Gì?" (`.badge-warm`, 3 value-card: 100% Tự Nhiên/Phơi Khô Thủ Công/Mùi Vị Quê Hương), "Nguồn Gốc" (2 cột chữ + ảnh thật `khoai-deo-quang-binh.webp`, `.beige-bg`), "Quy Trình Làm" 6 bước (Chọn Khoai Lang→Rửa & Hấp→Bóc Vỏ & Giã→Ủ Men→Cán Mỏng & Phơi Nắng→Đóng Gói, tái sử dụng `.process-step-box`/`.process-step-icon`, nền `.gradient-khoai`), "Mùi Vị & Cảm Nhận" (`.gradient-bg` tối, 2 cột Mùi Vị/Cảm Nhận), "Cách Dùng & Bảo Quản" (2 cột trắng: Cách Dùng 4 mục/Bảo Quản 5 mục), "Đối Tượng Sử Dụng" (6 thẻ icon: Trẻ Em/Người Lớn/Người Cao Tuổi/Du Khách/Người Xa Quê/Quà Biếu), Đặt hàng/CTA chính (`id="order-form"`, `.gradient-khoai`), "Thông Tin Sản Phẩm & Giá" (bảng thông tin cơ bản + bảng giá theo số lượng + box "Cam Kết HLA FreshFarm" 4 dấu tick), CTA "Liên Hệ Đặt Số Lượng Lớn" (mới, theo pattern chung, `.beige-bg` + emoji floating), "Phù Hợp Làm Quà Tặng" (4 value-card icon: Quà Thăm Nhà/Quà Du Lịch/Quà Người Thân/Quà Doanh Nghiệp), "Cam Kết Từ HLA FreshFarm" (nền tối `#3d2f24`, 5-icon commitment-card, theo pattern chung toàn site), FAQ 6 câu hỏi (native `<details>/<summary>`), CTA cuối trang
+- **Đổi số điện thoại về hằng số chung của site**: chuyển từ hardcode cũ sang `SITE_PHONE`/`SITE_PHONE_LINK` nhập từ `Layout.tsx`, đồng bộ với `nhang-vetiver`, `nu-vetiver`, `nu-thao-moc`, `nu-tram`, `hong-treo-gio`
+- **Loại bỏ hoàn toàn 2 ảnh bao bì mang thương hiệu bên thứ ba trong bộ ảnh người dùng tải lên**: ảnh "Khoai Deo QB" (túi kraft kèm trang Facebook "đặc sản khoai deo quảng bình"/SĐT 0349.792.066 — không phải kênh liên hệ của HLA FreshFarm) và ảnh "Khoai Gieo" (bao bì Linh Hương/nhãn OCOP của cơ sở khác) — cả 2 đều KHÔNG được nhúng vào trang, thay bằng icon/value-card ở khối "Đối Tượng Sử Dụng" và "Phù Hợp Làm Quà Tặng", theo đúng tiền lệ đã áp dụng ở `nu-thao-moc`/`nu-vetiver` khi gặp ảnh stock/thương hiệu khác trong bộ ảnh tham chiếu
+- **Ảnh dùng lại 100% ảnh thật đã có trong `public/static/images/`**: `khoai-deo-quang-binh-gb.webp` (Hero + ảnh floating, WEBP 800×533), `khoai-deo-quang-binh.webp` (khối "Nguồn Gốc", WEBP 956×1276) — không tải ảnh mới
+- **Dữ liệu động lấy từ D1 thật** (`p.id=6`, `p.sku=HLA-DRY-SWEETPOTATO-STD`, `p.price_sale=80.000đ`, `p.price_original=120.000đ`, `p.unit="500g / túi"`, `p.badge="Đặc Sản Quê"`, `p.image`) — không bịa số liệu mới, bảng giá theo số lượng (1 túi/3 túi/5 túi/10+ túi giá sỉ) giữ đúng theo tài liệu tham chiếu
+
+### Đã kiểm tra (Verified)
+- `npm run build` thành công, không lỗi TypeScript/JSX (`dist/_worker.js` 552.28 kB, gzip 115.19 kB, built in 18.56s)
+- `GET /products/khoai-deo-quang-binh` trả 200, đủ 13 `<h2>`, 6 `.faq-item`, 14 `<section>`, cả 2 ảnh thật đều xuất hiện trong HTML trả về, class `theme-khoaideoqb`/`badge-khoai` đúng, giá đúng 80.000đ/120.000đ, đơn vị "500g" đúng, tag HTML cân bằng (191 `<div>`/`</div>`)
+- Không có console error khi tải trang (kiểm tra qua Playwright, chỉ có cảnh báo Tailwind CDN vốn có toàn site); tiêu đề trang đúng "Khoai Deo Quảng Bình - Đặc Sản Quê - Nắng Gió Của Đất Cát | HLA FreshFarm"
+- Trang `/products` xác nhận có liên kết đúng tới `/products/khoai-deo-quang-binh` và hiển thị tên "Khoai Deo Quảng Bình"
+- Regression: `/`, `/products`, `/products/nhang-vetiver`, `/products/nu-vetiver`, `/products/nu-thao-moc`, `/products/nu-tram`, `/products/hong-treo-gio`, `/products/khoai-deo-quang-binh`, `/about`, `/contact`, `/video` đều trả 200 sau khi thêm CSS mới
+
+---
+
 ## [2.12.0] — 2026-07-25
 
 ### Thay đổi (Changed) — thiết kế lại trang chi tiết sản phẩm công khai `/products/hong-treo-gio`
